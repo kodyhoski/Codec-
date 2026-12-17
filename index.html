@@ -84,6 +84,18 @@ canvas.lanecv{width:100%;height:84px;display:block;border-radius:6px;touch-actio
 #toast.on{opacity:1}
 .ab button.on{background:var(--cyan);border-color:var(--cyan);color:#06201e}
 #playBtn.on{background:var(--green);border-color:var(--green);color:#0d1a08}
+.ctlhead { font-weight: 600; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; opacity: .7; margin: 18px 0 6px; padding-top: 10px; border-top: 1px solid rgba(127,127,127,.25); }
+.ctlhead.fold { cursor: pointer; user-select: none; }
+.viewsw { margin: 4px 0 6px; }
+.custom { margin: 6px 0 10px; }
+.eqrow { border: 1px solid rgba(127,127,127,.3); border-radius: 8px; padding: 8px; margin: 8px 0; }
+.eqrow textarea { width: 100%; box-sizing: border-box; font: 13px ui-monospace, Menlo, monospace; min-height: 44px; background: rgba(127,127,127,.12); color: inherit; border: 1px solid rgba(127,127,127,.35); border-radius: 6px; padding: 6px; }
+.eqrow .msg { font-size: 12px; opacity: .85; margin-top: 4px; } .eqrow .msg.err { color: #ff7a7a; opacity: 1; }
+.minicv { width: 100%; height: 90px; display: block; margin-top: 6px; background: rgba(127,127,127,.08); border-radius: 6px; touch-action: none; }
+.curvecv { height: 150px; }
+.mrow { display: flex; gap: 6px; align-items: center; margin: 4px 0; } .mrow select { flex: 2; min-width: 0; } .mrow input { width: 64px; } .mrow button { flex: none; }
+.help { font-size: 12px; opacity: .8; line-height: 1.45; }
+.help code { font-size: 11.5px; }
 </style>
 </head>
 <body>
@@ -91,7 +103,7 @@ canvas.lanecv{width:100%;height:84px;display:block;border-radius:6px;touch-actio
   <div id="top">
     <div id="logo">CODEC<i>·</i>LAB</div>
     <button id="loadBtn">Load sample</button>
-    <input type="file" id="fileIn" accept="audio/*,.wav,.aif,.aiff,.aifc,.mp3,.m4a,.flac,.caf,.ogg" hidden>
+    <input type="file" id="fileIn" accept="audio/*,.wav,.aif,.aiff,.aifc,.mp3,.m4a,.flac,.caf,.ogg,.chim" hidden>
   </div>
 
   <div class="card">
@@ -139,6 +151,14 @@ canvas.lanecv{width:100%;height:84px;display:block;border-radius:6px;touch-actio
     <div class="btns"><button class="go" id="renderBtn" disabled>Render</button></div>
     <canvas class="wave" id="resWave" style="margin-top:8px"></canvas>
     <div class="info" id="resInfo"></div>
+  </div>
+
+  <div class="card" id="chimDecCard" style="display:none">
+    <h2>Chimera decoder</h2>
+    <div class="note" id="chimDecSrc"></div>
+    <div class="row"><label>Override the file's quirks</label><div class="ctl"><input type="checkbox" id="chimOv"></div></div>
+    <div id="chimDecCtls"></div>
+    <div class="btns"><button class="go" id="chimDecBtn">Re-decode</button><button id="chimTagBtn" style="display:none">Load the file's setup</button></div>
   </div>
 
   <div class="card">
@@ -396,6 +416,15 @@ function parseAiff(buf) {
 }
 let actx = null;
 function audio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); return actx; }
+// Chimera files decode on the way in; the original bytes stay with the source so they can be re-decoded
+async function decodeChim(bytes, ovText) {
+  const files = new Map([['in.chim', bytes]]), args = ['dec', 'in.chim', 'out.f32'];
+  if (ovText) { files.set('ov.txt', new TextEncoder().encode(ovText)); args.push('ov.txt'); }
+  const d = await run('chimera', args, files), j = lastJSON(d.stdout);
+  if (!j || !j.ok || !j.dec_ch) throw new Error('not a Chimera file this decoder can read');
+  return { rate: j.dec_rate, ch: j.dec_ch, data: bytesF32(d.out.get('out.f32')), bits: 32, kind: 'Chimera file, decoded', info: j };
+}
+const isChim = (name, buf) => /\.chim$/i.test(name) || (buf.byteLength > 2 && new Uint8Array(buf)[0] === 0xC1 && new Uint8Array(buf)[1] === 0xA9);
 async function decodeOther(buf) {
   const ctx = audio(); const b = await new Promise((res, rej) => ctx.decodeAudioData(buf, res, rej));
   const ch = Math.min(2, b.numberOfChannels), out = new Float32Array(b.length * ch);
@@ -409,7 +438,9 @@ $('#fileIn').onchange = async e => {
   busy('Loading…');
   try {
     const buf = await f.arrayBuffer();
-    let s = parseWav(buf) || parseAiff(buf); if (!s) s = await decodeOther(buf.slice(0));
+    let s;
+    if (isChim(f.name, buf)) { s = await decodeChim(new Uint8Array(buf)); s.chim = new Uint8Array(buf); s.chimTag = chimTag(s.chim); if (s.chimTag) s.kind += ' · tagged "' + s.chimTag.title + '"'; }
+    else { s = parseWav(buf) || parseAiff(buf); if (!s) s = await decodeOther(buf.slice(0)); }
     if (s.ch > 2) { const fr = s.data.length / s.ch, o = new Float32Array(fr * 2); for (let i = 0; i < fr; i++) { o[i * 2] = s.data[i * s.ch]; o[i * 2 + 1] = s.data[i * s.ch + 1]; } s.data = o; s.ch = 2; s.kind += ' (first two channels)'; }
     s.name = f.name.replace(/\.[^.]+$/, ''); s.frames = s.data.length / s.ch;
     SRC = s; RES = null; stopPlay();
@@ -418,8 +449,8 @@ $('#fileIn').onchange = async e => {
     drawWave($('#srcWave'), s.data, s.ch, '#ffb23e'); drawWave($('#resWave'), null);
     $('#resInfo').textContent = ''; $('#resStat').textContent = '';
     $('#renderBtn').disabled = false; $('#playBtn').disabled = false; $('#exBtn').disabled = true;
-    updateFmt(); renderLanes(); renderBatch();
-  } catch (err) { toast('Could not read ' + f.name); }
+    updateFmt(); renderLanes(); renderBatch(); chimDecRefresh();
+  } catch (err) { console.error(err); toast('Could not read ' + f.name); }
   busy(false);
 };
 
@@ -817,52 +848,369 @@ function cliEnc(o) { return Object.assign({ ownChannels: true, needsRate: true }
 const rateCtl = list => ({ k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts(list), def: 'src', sub: 'Source rate is used when the encoder supports it, otherwise the nearest rate it does.' });
 
 // ---------------- Chimera: Codec Lab's own codec ----------------
-const CHIM_RATES = [5512, 7350, 8000, 11025, 16000, 22050, 32000, 37800, 44100, 48000, 96000];
-// same geometry rules as the encoder: hybrid needs an even number of lines per band, small blocks use fewer bands
-function chimGeometry(body, M, G) {
+const CHIM_RATES = [[1000, 'invented'], [2756, 'invented'], [4410, 'invented'], [5512, ''], [6300, 'invented'], [7350, ''], [8000, ''], [9600, 'invented'], [11025, ''], [13230, 'invented'], [16000, ''],
+  [18900, 'CD-ROM XA'], [22050, ''], [29400, 'invented'], [32000, ''], [37800, 'CD-ROM XA'], [44100, ''], [48000, ''], [64000, 'invented'], [88200, ''], [96000, ''], [128000, 'invented'], [176400, ''], [192000, '']];
+const chimRateOpts = () => [['src', 'Source rate'], ...CHIM_RATES.map(([r, t]) => [String(r), r.toLocaleString('en-US') + ' Hz' + (t ? ' (' + t + ')' : '')]), ['custom', 'Custom…']];
+const chimBase = (v, srcRate) => Math.max(1000, Math.min(192000, Math.round(v.rate === 'custom' ? +v.ratec : v.rate && v.rate !== 'src' ? +v.rate : srcRate)));
+const CHIM_FILES = {}; // loaded sidechain audio, by control key (kept in memory for this session)
+const chimStitch = v => !!(v.stband || v.sttime || v.stlayer);
+// same geometry rules as the encoder: anything that can use the hybrid body needs an even number of lines per band
+function chimGeometry(hybrid, M, G) {
   M = Math.min(512, Math.max(4, Math.round(M))); G = Math.min(16384, Math.max(16, Math.round(G)));
-  if (body === '1') { const m = Math.max(1, Math.min(M, Math.floor(G / 2))), l = Math.max(2, Math.round(G / m / 2) * 2); return { M: m, L: l, G: m * l }; }
+  if (hybrid) { const m = Math.max(1, Math.min(M, Math.floor(G / 2))), l = Math.max(2, Math.round(G / m / 2) * 2); return { M: m, L: l, G: m * l }; }
   const m = Math.min(M, G), l = Math.max(1, Math.round(G / m)); return { M: m, L: l, G: m * l };
 }
-ENCODERS.push({ id: 'chimera', group: 'Chimera', name: 'Chimera (pass 1: core codec)', ext: 'chim', tool: 'chimera', ownChannels: true, needsRate: true,
-  desc: 'Codec Lab\'s own codec, written from scratch: MP2 and MP3 bloodlines spliced together. Pass 1 is the working core: the polyphase filterbank with 4 to 512 bands, the hybrid polyphase + MDCT body, block switching (including "wrong"), three window shapes, VBR with bitrate caps and a bit reservoir (with debt), and the standard quantiser tools. Quality and the bitrate caps can change every frame.',
-  frameKey: k => k === 'quality' || k === 'minkbps' || k === 'maxkbps',
+const CHIM_BODY3 = [['0', 'Polyphase'], ['1', 'Hybrid'], ['2', 'Both (layered)']];
+const CHIM_FRAME = new Set(['macro1', 'macro2', 'macro3', 'macro4', 'window', 'qcurve', 'rounding', 'noisefill', 'deadtop', 'reservoir', 'debt', 'switch', 'body', 'rebuf', 'rbq', 'mbe', 'mcx', 'mcy', 'mint', 'mresp', 'cheap', 'cbits', 'glag', 'glagf', 'drift', 'drate', 'shuf', 'shufw', 'frate', 'wrong', 'rsm', 'clip', 'cdrive', 'ctop', 'cbot', 'cmix', 'cpost', 'fxp', 'fxhead', 'hunt', 'hceil', 'hfloor', 'hspeed', 'wpan', 'wpmode', 'wpsteps', 'wplate', 'chtilt', 'quality', 'minkbps', 'maxkbps', 'athoff', 'bandwidth', 'deadzone', 'stband', 'nzones', 'zedge1', 'zedge2', 'zedge3', 'zown1', 'zown2', 'zown3', 'zown4',
+  'sttime', 'ta', 'tb', 'holda', 'holdb', 'stlayer', 'split', 'brain', 'tilt', 'loud', 'lazy', 'lag', 'scgain', 'erode', 'borrow', 'bdist', 'snap', 'snaphz', 'order', 'cap', 'starve', 'stool', 'sbits', 'seed']);
+const zoneShow = i => v => v.stband && v.nzones > i;
+const CHIM_QUIRKS = [
+  { k: 'rebuf', label: 'Rebuffering stutter', type: 'tog', def: false, sub: 'A late-90s streaming connection: dropouts, repeated frames, catch-up skips' },
+  { k: 'rbq', label: 'Connection quality', type: 'num', min: 0, max: 100, step: 1, def: 80, unit: '%', show: v => v.rebuf },
+  { k: 'mbe', label: 'Mandelbrot bit errors', type: 'tog', def: false, sub: 'Inside the set nothing flips, near the edge come bursts, far outside a steady drizzle' },
+  { k: 'mcx', label: 'Orbit point x', type: 'num', min: -2.5, max: 1.5, step: 0.001, def: -1.25, show: v => v.mbe, sub: 'Try (-1.25, 0) on the edge, (-0.75, 0.1) just outside, (0.5, 0.5) far out, (-0.2, 0) inside' },
+  { k: 'mcy', label: 'Orbit point y', type: 'num', min: -2, max: 2, step: 0.001, def: 0, show: v => v.mbe },
+  { k: 'mint', label: 'Bits per escape step', type: 'num', min: 0, max: 100, step: 1, def: 50, unit: '%', show: v => v.mbe },
+  { k: 'mresp', label: 'Decoder response', type: 'sel', opts: [['0', 'Mute the frame'], ['1', 'Repeat the last good frame'], ['2', 'Play the garbage']], def: '2', show: v => v.mbe },
+  { k: 'cheap', label: 'Cheap decoder', type: 'tog', def: false, sub: 'Decodes in integer maths: data words and filter taps truncated' },
+  { k: 'cbits', label: 'Word length', type: 'sel', opts: [['0', '8-bit'], ['1', '12-bit'], ['2', '16-bit']], def: '0', show: v => v.cheap },
+  { k: 'glag', label: 'Gain lag', type: 'tog', def: false, sub: 'Each band\'s loudness value is applied frames late' },
+  { k: 'glagf', label: 'Lag', type: 'num', min: 1, max: 15, step: 1, def: 2, unit: 'frames', show: v => v.glag },
+  { k: 'drift', label: 'Codebook drift', type: 'tog', def: false, sub: 'The decoder\'s codebook-snap table mutates slowly over the file (needs codebook snap)' },
+  { k: 'drate', label: 'Drift speed', type: 'num', min: 0, max: 100, step: 1, def: 30, unit: '%', show: v => v.drift },
+  { k: 'shuf', label: 'Frame shuffle', type: 'tog', def: false, sub: 'Frames swap order within a small window' },
+  { k: 'shufw', label: 'Window', type: 'num', min: 2, max: 15, step: 1, def: 4, unit: 'frames', show: v => v.shuf },
+];
+// ---------------- Chimera pass 5: presets, macros, equations, per-band curves, tag ----------------
+const CHIM_BANDKEYS = [['bbody', 'Body per band', 0, 2, 1, '0 polyphase · 1 hybrid · 2 both (band chimera on; "both" needs layered)'], ['erode', 'Bit-plane erosion', 0, 16, 1, 'bits kept per band, 0 = off'], ['cap', 'Bit cap', 0, 400, 1, 'bits per band, 0 = off'], ['bdist', 'Borrow from', 1, 63, 1, 'bands below']];
+const CHIM_WHOLEFILE = new Set(['rate', 'ratec', 'bands', 'block', 'fallback', 'fooldelay', 'scloop', 'sc', 'tag', 'title', 'macro1', 'macro2', 'macro3', 'macro4']);
+const chimEnc = () => ENCODERS.find(e => e.id === 'chimera');
+const chimParamOpts = () => chimEnc().controls.filter(c => ['num', 'sel', 'tog'].includes(c.type) && !CHIM_WHOLEFILE.has(c.k)).map(c => [c.k, (c._grpLabel ? c._grpLabel + ' · ' : '') + c.label]);
+const CHIM_EXAMPLES = [
+  { name: 'Breathing wall', key: 'bandwidth', mode: 'f', expr: '9000 + 7000*sin(2*pi*0.25*t)', note: 'The bandwidth wall breathes every 4 seconds.' },
+  { name: 'Reservoir panic', key: 'quality', mode: 'f', expr: 'resv < 2 ? 1 : 8', note: 'Quality collapses whenever the reservoir runs low. Set a low maximum bitrate and turn on reservoir debt.' },
+  { name: 'Logistic crumble', key: 'erode', mode: 'b', expr: '1 + floor(6*logistic(3.9))', note: 'A chaotic logistic map picks how many bits each band keeps.' },
+  { name: 'Rate staircase', key: 'frate', mode: 'f', expr: '8000*(1 + floor(4*(saw(t/4)+1)/2))', note: 'Frame rate climbs 8k, 16k, 24k, 32k every 4 seconds. Try it with wrongness.' },
+  { name: 'Loudness starvation', key: 'chtilt', mode: 'f', expr: 'loud > -20 ? 80 : -80', note: 'Loud frames starve the right channel, quiet ones the left. Needs a tight bitrate.' },
+  { name: 'Mandelbrot walk', key: 'mcy', mode: 'f', expr: '0.15*sin(2*pi*t/6)', note: 'The orbit point drifts across the edge of the set. Turn on bit errors with x at -0.75.' },
+  { name: 'Tilt seesaw', key: 'tilt', mode: 'f', expr: '8*square(t/2)', note: 'The bendable brain flips between starving the highs and the lows. Brain: Bendable.' },
+  { name: 'Band comb', key: 'cap', mode: 'b', expr: 'band % 2 ? 6 : 0', note: 'Every other band is capped to 6 bits.' },
+  { name: 'Checkerboard bodies', key: 'bbody', mode: 'b', expr: '(band + floor(t*4)) % 2', note: 'Bands alternate polyphase and hybrid, flipping 4 times a second. Turn on band chimera.' },
+  { name: 'Noise rain on snap', key: 'snaphz', mode: 'f', expr: '4000 + 3000*noise(seed)', note: 'The codebook-snap edge jumps randomly every frame. Turn on codebook snap.' },
+  { name: 'Wrong heartbeat', key: 'wrong', mode: 'f', expr: 'frame % 16 < 2 ? 100 : 0', note: 'Two frames in every sixteen play at the wrong rate. Set a frame rate that differs from the base rate.' },
+  { name: 'Bitrate pulse (lane × formula)', key: 'maxkbps', mode: 'l', expr: '0.25 + 0.75*(frame % 8 < 4)', note: 'Multiplies a lane on Maximum bitrate: draw one.' },
+];
+const CHIM_HELP = 'Variables: <code>t</code> seconds, <code>frame</code>, <code>band</code> and <code>freq</code> (per band), <code>channel</code>, <code>seed</code>, <code>loud</code> (input dBFS), <code>bits</code> and <code>kbps</code> (last frame), <code>resv</code> (reservoir, kbit), <code>rate</code>, <code>bands</code>, <code>dur</code>, <code>lane</code> (the lane or setting), <code>curve</code> (the drawn per-band curve), <code>prev</code> (last result), <code>m1</code>–<code>m4</code> (macros, 0–100), <code>pi</code>. Functions: <code>sin cos tan abs floor ceil round sqrt exp log log2 pow min max clamp(x,lo,hi)</code>, <code>saw(x) square(x) tri(x)</code> (period 1), <code>noise(seed)</code>, <code>mandel(x,y)</code> (0 inside the set, else escape time 0–1), <code>if(c,a,b)</code> or <code>c ? a : b</code>, <code>logistic(r)</code>. Front-end, stereo and stitching settings are worked out before encoding, so their formulas see the encoder state as 0.';
+async function chimEval(expr, band) {
+  const v = VALS, args = band ? ['eval', expr, String(chimGeometry(true, v.bands, v.block).M), '0', String(chimGeometry(true, v.bands, v.block).M), String(SRC ? chimBase(v, SRC.rate) : 44100)] : ['eval', expr, '160', '0.05'];
+  const r = await run('chimera', args, new Map()); return lastJSON(r.stdout) || { ok: false, error: 'no answer from the codec' };
+}
+function plotMini(cv, vals, label) {
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth || 300, h = cv.clientHeight || 90; cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  let lo = Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
+  g.strokeStyle = '#4fe3d8'; g.lineWidth = 1.5; g.beginPath();
+  vals.forEach((v, i) => { const x = 4 + (w - 8) * i / Math.max(1, vals.length - 1), y = h - 14 - (h - 24) * (v - lo) / (hi - lo); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  g.fillStyle = 'rgba(200,200,200,.8)'; g.font = '10px system-ui'; g.fillText(hi.toPrecision(4), 4, 10); g.fillText(lo.toPrecision(4) + '   ' + label, 4, h - 3);
+}
+function chimEqRender(box) {
+  box.innerHTML = '';
+  const help = document.createElement('div'); help.className = 'help'; help.innerHTML = CHIM_HELP; box.appendChild(help);
+  const list = VALS._eq || (VALS._eq = []);
+  list.forEach((q, i) => {
+    const d = document.createElement('div'); d.className = 'eqrow';
+    const top = document.createElement('div'); top.className = 'mrow';
+    const mode = document.createElement('select'); for (const [k, t] of [['f', 'Formula'], ['l', 'Lane × formula'], ['b', 'Per band']]) { const o = document.createElement('option'); o.value = k; o.textContent = t; mode.appendChild(o); } mode.value = q.mode;
+    const key = document.createElement('select');
+    const fillKeys = () => { key.innerHTML = ''; for (const [k, t] of (q.mode === 'b' ? CHIM_BANDKEYS.map(x => [x[0], x[1]]) : chimParamOpts())) { const o = document.createElement('option'); o.value = k; o.textContent = t; key.appendChild(o); } if (![...key.options].some(o => o.value === q.key)) q.key = key.options[0].value; key.value = q.key; };
+    fillKeys();
+    mode.onchange = () => { q.mode = mode.value; fillKeys(); save(); }; key.onchange = () => { q.key = key.value; save(); };
+    const del = document.createElement('button'); del.textContent = '✕'; del.onclick = () => { list.splice(i, 1); save(); chimEqRender(box); };
+    top.appendChild(mode); top.appendChild(key); top.appendChild(del); d.appendChild(top);
+    const ta = document.createElement('textarea'); ta.value = q.expr; ta.spellcheck = false; ta.autocapitalize = 'off'; ta.oninput = () => { q.expr = ta.value.replace(/[\r\n]+/g, ' '); save(); }; d.appendChild(ta);
+    const bt = document.createElement('div'); bt.className = 'btns'; const pv = document.createElement('button'); pv.textContent = 'Check & preview'; bt.appendChild(pv); d.appendChild(bt);
+    const msg = document.createElement('div'); msg.className = 'msg'; msg.textContent = q.note || ''; d.appendChild(msg);
+    const cv = document.createElement('canvas'); cv.className = 'minicv'; cv.style.display = 'none'; d.appendChild(cv);
+    pv.onclick = async () => {
+      const r = await chimEval(q.expr, q.mode === 'b');
+      if (!r.ok) { msg.className = 'msg err'; msg.textContent = r.error; cv.style.display = 'none'; return; }
+      msg.className = 'msg'; msg.textContent = (q.note ? q.note + ' ' : '') + (q.mode === 'b' ? 'Preview across the bands (at time 0).' : 'Preview over 8 seconds, with the encoder state at 0' + (q.mode === 'l' ? ' and lane = 0' : '') + '.');
+      cv.style.display = ''; plotMini(cv, r.values, q.mode === 'b' ? 'band 0 → top' : '0 → 8 s');
+    };
+    box.appendChild(d);
+  });
+  const row = document.createElement('div'); row.className = 'btns';
+  const add = document.createElement('button'); add.textContent = '+ Add equation'; add.onclick = () => { list.push({ key: 'quality', mode: 'f', expr: '5 + 3*sin(2*pi*t)' }); save(); chimEqRender(box); };
+  const ex = document.createElement('select'); const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Load an example…'; ex.appendChild(o0);
+  CHIM_EXAMPLES.forEach((x, i) => { const o = document.createElement('option'); o.value = i; o.textContent = x.name; ex.appendChild(o); });
+  ex.onchange = () => { if (ex.value === '') return; const x = CHIM_EXAMPLES[+ex.value]; list.push({ key: x.key, mode: x.mode, expr: x.expr, note: x.note }); save(); chimEqRender(box); };
+  row.appendChild(add); row.appendChild(ex); box.appendChild(row);
+}
+// per-band curves: tap to add a point, drag to move, double-tap to delete; frequency on a log scale
+function chimCurveRender(box) {
+  box.innerHTML = '';
+  const curves = VALS._curves || (VALS._curves = {});
+  let sel = store.get('chimcurve', 'erode'); if (!CHIM_BANDKEYS.some(x => x[0] === sel)) sel = 'erode';
+  const top = document.createElement('div'); top.className = 'mrow';
+  const ks = document.createElement('select'); for (const [k, t] of CHIM_BANDKEYS) { const o = document.createElement('option'); o.value = k; o.textContent = t + (curves[k] && curves[k].length ? ' ●' : ''); ks.appendChild(o); } ks.value = sel;
+  const clr = document.createElement('button'); clr.textContent = 'Clear';
+  top.appendChild(ks); top.appendChild(clr); box.appendChild(top);
+  const meta = CHIM_BANDKEYS.find(x => x[0] === sel), [, , lo, hi, st, unit] = meta;
+  const note = document.createElement('div'); note.className = 'help'; note.textContent = 'Values: ' + unit + '. A per-band formula for the same setting overrides the curve (and can read it as curve).'; box.appendChild(note);
+  const cv = document.createElement('canvas'); cv.className = 'minicv curvecv'; box.appendChild(cv);
+  const F0 = Math.log10(20), F1 = Math.log10(24000);
+  const pts = () => curves[sel] || (curves[sel] = []);
+  const geo = () => ({ w: cv.clientWidth || 300, h: cv.clientHeight || 150 });
+  const X = hz => { const { w } = geo(); return 8 + (w - 16) * (Math.log10(hz) - F0) / (F1 - F0); }, Y = v => { const { h } = geo(); return h - 16 - (h - 28) * (v - lo) / (hi - lo); };
+  const fromXY = (x, y) => { const { w, h } = geo(); const hz = Math.pow(10, F0 + (F1 - F0) * Math.min(1, Math.max(0, (x - 8) / (w - 16)))); let v = lo + (hi - lo) * Math.min(1, Math.max(0, (h - 16 - y) / (h - 28))); v = Math.round(v / st) * st; return [Math.round(hz), v]; };
+  const draw = () => {
+    const dpr = devicePixelRatio || 1, { w, h } = geo(); cv.width = w * dpr; cv.height = h * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    g.fillStyle = 'rgba(200,200,200,.55)'; g.font = '10px system-ui';
+    for (const f of [50, 100, 500, 1000, 5000, 10000, 20000]) { const x = X(f); g.fillRect(x, 0, 1, h - 14); g.fillText(f >= 1000 ? f / 1000 + 'k' : f, x + 2, h - 3); }
+    g.fillText(hi, 2, 10); g.fillText(lo, 2, h - 18);
+    const p = pts(); if (!p.length) { g.fillText('tap to add points', w / 2 - 40, h / 2); return; }
+    g.strokeStyle = '#ffb23e'; g.lineWidth = 2; g.beginPath(); g.moveTo(8, Y(p[0][1])); p.forEach(([f, v]) => g.lineTo(X(f), Y(v))); g.lineTo(w - 8, Y(p[p.length - 1][1])); g.stroke();
+    g.fillStyle = '#ffb23e'; p.forEach(([f, v]) => { g.beginPath(); g.arc(X(f), Y(v), 5, 0, 7); g.fill(); });
+  };
+  let drag = -1, lastTap = 0;
+  const near = (x, y) => pts().findIndex(([f, v]) => Math.hypot(X(f) - x, Y(v) - y) < 16);
+  cv.onpointerdown = e => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, i = near(x, y), now = Date.now();
+    if (i >= 0 && now - lastTap < 350) { pts().splice(i, 1); save(); draw(); lastTap = 0; return; }
+    lastTap = now;
+    if (i >= 0) drag = i; else { pts().push(fromXY(x, y)); pts().sort((a, b) => a[0] - b[0]); drag = pts().findIndex(q => q[0] === fromXY(x, y)[0]); save(); draw(); }
+    cv.setPointerCapture(e.pointerId);
+  };
+  cv.onpointermove = e => { if (drag < 0) return; const r = cv.getBoundingClientRect(); pts()[drag] = fromXY(e.clientX - r.left, e.clientY - r.top); const q = pts()[drag]; pts().sort((a, b) => a[0] - b[0]); drag = pts().indexOf(q); draw(); };
+  cv.onpointerup = () => { if (drag >= 0) save(); drag = -1; };
+  ks.onchange = () => { store.set('chimcurve', ks.value); chimCurveRender(box); };
+  clr.onclick = () => { curves[sel] = []; save(); chimCurveRender(box); };
+  requestAnimationFrame(draw);
+}
+// macros: each drives several settings, each with its own range
+function chimMacroRender(box) {
+  box.innerHTML = '';
+  const mm = VALS._macmap || (VALS._macmap = [[], [], [], []]);
+  for (let i = 0; i < 4; i++) {
+    const hd = document.createElement('div'); hd.className = 'sub'; hd.textContent = 'Macro ' + (i + 1) + ' drives'; box.appendChild(hd);
+    mm[i].forEach((m, j) => {
+      const r = document.createElement('div'); r.className = 'mrow';
+      const k = document.createElement('select'); for (const [v, t] of chimParamOpts()) { const o = document.createElement('option'); o.value = v; o.textContent = t; k.appendChild(o); } k.value = m.k;
+      const a = document.createElement('input'); a.type = 'number'; a.step = 'any'; a.value = m.lo; a.title = 'at 0%';
+      const b = document.createElement('input'); b.type = 'number'; b.step = 'any'; b.value = m.hi; b.title = 'at 100%';
+      const x = document.createElement('button'); x.textContent = '✕';
+      k.onchange = () => { m.k = k.value; const c = chimEnc().controls.find(c => c.k === m.k); if (c && c.type === 'num') { m.lo = c.min; m.hi = c.max; } else { m.lo = 0; m.hi = c && c.type === 'sel' ? c.opts.length - 1 : 1; } save(); chimMacroRender(box); };
+      a.onchange = () => { m.lo = +a.value; save(); }; b.onchange = () => { m.hi = +b.value; save(); }; x.onclick = () => { mm[i].splice(j, 1); save(); chimMacroRender(box); };
+      r.appendChild(k); r.appendChild(a); r.appendChild(b); r.appendChild(x); box.appendChild(r);
+    });
+    const add = document.createElement('button'); add.textContent = '+ Map a setting'; add.onclick = () => { mm[i].push({ k: 'quality', lo: 10, hi: 0 }); save(); chimMacroRender(box); };
+    const bb = document.createElement('div'); bb.className = 'btns'; bb.appendChild(add); box.appendChild(bb);
+  }
+  const n = document.createElement('div'); n.className = 'help'; n.textContent = 'A macro replaces each mapped setting with a value between its two numbers (0% → first, 100% → second). Lanes and formulas on a setting still win over the macro; formulas can read the macros as m1–m4.'; box.appendChild(n);
+}
+// presets: a starting bank plus your own (saved on this device); a preset is the whole setup including Chimera's lanes
+const CHIM_BANK = [
+  ['Default', {}],
+  ['Dial-up stream, 1999', { rate: '22050', maxkbps: 24, reservoir: 0, brain: '1', starve: '0', rebuf: true, rbq: 55 }],
+  ['Watery TwinVQ ghost', { snap: true, snaphz: 1500, drift: true, drate: 40, maxkbps: 48, quality: 4 }],
+  ['Stitched chimera', { stband: true, nzones: 4, stlayer: true, zown3: '2', split: 35 }],
+  ['Seam storm', { sttime: true, holda: 1, holdb: 1 }],
+  ['Fooled by itself', { brain: '4', fallback: '1' }],
+  ['Inverted ears', { brain: '5', quality: 6 }],
+  ['Breathing wall', { quality: 8, _eq: [{ key: 'bandwidth', mode: 'f', expr: '9000 + 7000*sin(2*pi*0.25*t)' }] }],
+  ['Logistic crumble', { quality: 8, _eq: [{ key: 'erode', mode: 'b', expr: '1 + floor(6*logistic(3.9))' }] }],
+  ['Mandelbrot rain', { mbe: true, mcx: -0.75, mint: 30, _eq: [{ key: 'mcy', mode: 'f', expr: '0.15*sin(2*pi*t/6)' }] }],
+  ['Cheap 8-bit Walkman', { rate: '11025', rsm: '2', cheap: true, cbits: '0', clip: true, cdrive: 9, ctop: -2, cbot: -6 }],
+  ['Pitch-wrong stream', { wrong: 100, _eq: [{ key: 'frate', mode: 'f', expr: '8000*(1 + floor(4*(saw(t/4)+1)/2))' }] }],
+  ['Spectral comb', { quality: 9, _curves: { cap: [[100, 400], [1500, 400], [3000, 6], [20000, 2]] } }],
+  ['Macro playground', { macro1: 0, macro2: 0, macro3: 0, macro4: 0, _macmap: [[{ k: 'quality', lo: 9, hi: 1 }, { k: 'erode', lo: 0, hi: 3 }], [{ k: 'wrong', lo: 0, hi: 100 }, { k: 'frate', lo: 0, hi: 11025 }], [{ k: 'bandwidth', lo: 20000, hi: 1200 }, { k: 'tilt', lo: 0, hi: 10 }], [{ k: 'mint', lo: 0, hi: 60 }, { k: 'mbe', lo: 0, hi: 1 }, { k: 'mcx', lo: -1.25, hi: -0.75 }, { k: 'mcy', lo: 0, hi: 0.1 }]] }],
+];
+function chimPresetVals(over) { const v = {}; for (const c of chimEnc().controls) if (c.type !== 'head') v[c.k] = c.def !== null && typeof c.def === 'object' ? JSON.parse(JSON.stringify(c.def)) : c.def; return Object.assign(v, JSON.parse(JSON.stringify(over))); }
+function chimLoadPreset(p) {
+  const v = chimPresetVals(p.vals || {}); store.set('v.chimera', v);
+  AUTO.lanes = AUTO.lanes.filter(l => !String(l.target).startsWith('chimera.')).concat(JSON.parse(JSON.stringify(p.lanes || []))); saveAuto();
+  $('#encSel').value = 'chimera'; selectEnc('chimera'); toast('Loaded ' + (p.name || 'preset'));
+}
+function chimPresetRender(box) {
+  box.innerHTML = '';
+  const user = store.get('chimpresets', []);
+  const r = document.createElement('div'); r.className = 'mrow';
+  const sel = document.createElement('select');
+  const g1 = document.createElement('optgroup'); g1.label = 'Starting bank'; CHIM_BANK.forEach(([n], i) => { const o = document.createElement('option'); o.value = 'b' + i; o.textContent = n; g1.appendChild(o); }); sel.appendChild(g1);
+  if (user.length) { const g2 = document.createElement('optgroup'); g2.label = 'Yours'; user.forEach((p, i) => { const o = document.createElement('option'); o.value = 'u' + i; o.textContent = p.name; g2.appendChild(o); }); sel.appendChild(g2); }
+  const ld = document.createElement('button'); ld.textContent = 'Load';
+  ld.onclick = () => { const v = sel.value; if (v[0] === 'b') { const [name, vals] = CHIM_BANK[+v.slice(1)]; chimLoadPreset({ name, vals, lanes: [] }); } else chimLoadPreset(user[+v.slice(1)]); };
+  r.appendChild(sel); r.appendChild(ld); box.appendChild(r);
+  const r2 = document.createElement('div'); r2.className = 'btns';
+  const sv = document.createElement('button'); sv.textContent = 'Save as…';
+  sv.onclick = () => { const name = prompt('Preset name'); if (!name) return; const u = store.get('chimpresets', []).filter(p => p.name !== name); u.push({ name, vals: JSON.parse(JSON.stringify(VALS)), lanes: AUTO.lanes.filter(l => String(l.target).startsWith('chimera.')) }); store.set('chimpresets', u); chimPresetRender(box); toast('Saved ' + name); };
+  const dl = document.createElement('button'); dl.textContent = 'Delete';
+  dl.onclick = () => { if (sel.value[0] !== 'u') { toast('Bank presets can\'t be deleted'); return; } const u = store.get('chimpresets', []), p = u[+sel.value.slice(1)]; if (!confirm('Delete preset ' + p.name + '?')) return; u.splice(+sel.value.slice(1), 1); store.set('chimpresets', u); chimPresetRender(box); };
+  r2.appendChild(sv); r2.appendChild(dl); box.appendChild(r2);
+}
+// tag: read from the end of a .chim file
+function chimTag(bytes) {
+  const n = bytes.length; if (n < 28) return null;
+  const end = String.fromCharCode(...bytes.subarray(n - 8)); if (end !== 'CHIMEND!') return null;
+  const u32 = i => ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) >>> 0;
+  const tl = u32(n - 12), st = n - 12 - tl; if (st < 0 || String.fromCharCode(...bytes.subarray(st, st + 8)) !== 'CHIMTAG1') return null;
+  const jl = u32(st + 8); try { const j = JSON.parse(new TextDecoder().decode(bytes.subarray(st + 16, st + 16 + jl))); j.origlen = u32(st + 12); return j; } catch (e) { return null; }
+}
+// anything that can bring the hybrid body in, by any route, gives the codec its hybrid geometry (mirrors the encoder)
+function chimHyb(v, sched) {
+  const keys = ['body', 'stband', 'sttime', 'stlayer'];
+  if (v.body === '1' || chimStitch(v)) return true;
+  if ((v._eq || []).some(q => keys.includes(q.key) || q.key === 'bbody') || (v._curves && v._curves.bbody && v._curves.bbody.length)) return true;
+  if ((v._macmap || []).some(l => l.some(m => keys.includes(m.k) && (m.lo || m.hi)))) return true;
+  if (sched && sched.lanes.some(L => keys.includes(L.d.key))) return true;
+  return false;
+}
+
+ENCODERS.push({ id: 'chimera', group: 'Chimera', name: 'Chimera', ext: 'chim', tool: 'chimera', ownChannels: true, views: true,
+  desc: 'Codec Lab\'s own codec, written from scratch: MP2 and MP3 bloodlines spliced together. Pass 3 adds the front end (any rate from 1 to 192 kHz, rates that change per frame played clean or wrong, three resamplers, fixed, drawn and hunting bandwidth walls, an asymmetric clipper and fixed-point overflow) and the stereo effects (wrong pan, channel starvation), on top of pass 2\'s stitching, brains and detail-loss tools. Pass 4 adds the quirks, which are baked into the file so its decodes repeat exactly; the Chimera decoder card can re-decode any .chim with different quirks. Pass 5 adds presets, 4 macros, equations (per frame or per band, able to read the encoder\'s own state), drawn per-band curves, a Simple view, and a tag that embeds the whole setup in the file. Every setting marked in the lane list as "per frame" changes on every frame inside the encoder.',
+  frameKey: k => CHIM_FRAME.has(k),
   controls: [
-    { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts(CHIM_RATES), def: 'src', sub: 'Any rate arrives in pass 3; for now the source or a preset.' },
-    { k: 'body', label: 'Body', type: 'sel', opts: [['1', 'Hybrid (polyphase + MDCT, MP3 line)'], ['0', 'Polyphase (stripes, MP2 line)']], def: '1' },
+    { k: '_h_presets', type: 'head', label: 'Presets' },
+    { k: '_presets', type: 'custom', def: null, render: chimPresetRender, simple: true },
+    { k: '_h_macros', type: 'head', label: 'Macros' },
+    { k: 'macro1', label: 'Macro 1', type: 'num', min: 0, max: 100, step: 1, def: 0, unit: '%', simple: true },
+    { k: 'macro2', label: 'Macro 2', type: 'num', min: 0, max: 100, step: 1, def: 0, unit: '%', simple: true },
+    { k: 'macro3', label: 'Macro 3', type: 'num', min: 0, max: 100, step: 1, def: 0, unit: '%', simple: true },
+    { k: 'macro4', label: 'Macro 4', type: 'num', min: 0, max: 100, step: 1, def: 0, unit: '%', simple: true },
+    { k: '_macmap', type: 'custom', def: [[], [], [], []], render: chimMacroRender },
+    { k: '_h_front', type: 'head', label: 'Front end' },
+    { k: 'rate', label: 'Base rate', type: 'sel', opts: chimRateOpts(), def: 'src', sub: 'The rate Chimera decodes to. Chimera converts it itself, with the resampler below.' },
+    { k: 'ratec', label: 'Custom rate', type: 'num', min: 1000, max: 192000, step: 1, def: 13230, unit: 'Hz', show: v => v.rate === 'custom' },
+    { k: 'frate', label: 'Frame rate', type: 'num', min: 0, max: 192000, step: 1, def: 0, unit: 'Hz', sub: '0 = the base rate. Draw a lane on it to change the rate frame by frame' },
+    { k: 'wrong', label: 'Rate-change wrongness', type: 'num', min: 0, max: 100, step: 1, def: 0, unit: '%', sub: '0 clean (pitch stays, tone changes) … 100 wrong (frames play at the base rate: pitch and speed jump, with gaps and overlaps)' },
+    { k: 'rsm', label: 'Resampler', type: 'sel', opts: [['0', 'Proper filter'], ['1', 'Cheap linear interpolation'], ['2', 'Sample dropping, no filter']], def: '0' },
+    { k: 'clip', label: 'Asymmetric clip', type: 'tog', def: false },
+    { k: 'cdrive', label: 'Drive', type: 'num', min: 0, max: 36, step: 0.5, def: 6, unit: 'dB', show: v => v.clip },
+    { k: 'ctop', label: 'Top ceiling', type: 'num', min: -40, max: 0, step: 0.5, def: -3, unit: 'dBFS', show: v => v.clip },
+    { k: 'cbot', label: 'Bottom ceiling', type: 'num', min: -40, max: 0, step: 0.5, def: -9, unit: 'dBFS', show: v => v.clip },
+    { k: 'cmix', label: 'Clip mix', type: 'num', min: 0, max: 100, step: 1, def: 100, unit: '%', show: v => v.clip },
+    { k: 'cpost', label: 'Clip after the resampler', type: 'tog', def: false, show: v => v.clip, sub: 'Off = before (default)' },
+    { k: 'fxp', label: 'Fixed-point overflow', type: 'tog', def: false, sub: 'Chimera\'s band maths run in 16-bit integers and wrap around band by band' },
+    { k: 'fxhead', label: 'Headroom', type: 'num', min: -8, max: 8, step: 0.5, def: 0, unit: 'bits', show: v => v.fxp, sub: 'Above full scale before a band wraps. Negative wraps normal levels; positive coarsens the word' },
+    { k: 'bandwidth', label: 'Bandwidth wall', type: 'num', min: 0, max: 96000, step: 10, def: 0, unit: 'Hz', sub: 'Fixed brickwall, 0 = none. Draw a lane on it for a drawn wall' },
+    { k: 'hunt', label: 'Hunting wall', type: 'tog', def: false, sub: 'The wall drops while the encoder struggles for bits and climbs back when it doesn\'t' },
+    { k: 'hceil', label: 'Hunt ceiling', type: 'num', min: 0, max: 96000, step: 10, def: 0, unit: 'Hz', show: v => v.hunt, sub: '0 = half the frame rate' },
+    { k: 'hfloor', label: 'Hunt floor', type: 'num', min: 0, max: 96000, step: 10, def: 2000, unit: 'Hz', show: v => v.hunt },
+    { k: 'hspeed', label: 'Hunt speed', type: 'num', min: 0, max: 100, step: 1, def: 30, unit: '%', show: v => v.hunt },
+    { k: '_h_core', type: 'head', label: 'Body' },
+    { k: 'body', label: 'Body', type: 'sel', opts: [['1', 'Hybrid (polyphase + MDCT, MP3 line)'], ['0', 'Polyphase (stripes, MP2 line)']], def: '1', sub: 'The base body; stitching below can bring the other one in.' },
     { k: 'bands', label: 'Polyphase bands', type: 'num', min: 4, max: 512, step: 1, def: 32, sub: '32 is the classic. Small blocks use fewer bands automatically.' },
     { k: 'block', label: 'Block size', type: 'num', min: 16, max: 16384, step: 1, def: 1152, unit: 'samples', sub: 'Rounded to fit the band count.' },
-    { k: 'switch', label: 'Block switching', type: 'sel', opts: [['0', 'Proper'], ['1', 'None (Blade)'], ['2', 'Wrong (one frame late)']], def: '0', show: v => v.body === '1' },
-    { k: 'window', label: 'Window', type: 'sel', opts: [['0', 'Sine'], ['1', 'KBD'], ['2', 'Rectangular']], def: '0', show: v => v.body === '1' },
+    { k: 'switch', label: 'Block switching', type: 'sel', opts: [['0', 'Proper'], ['1', 'None (Blade)'], ['2', 'Wrong (one frame late)']], def: '0', show: v => v.body === '1' || chimStitch(v) },
+    { k: 'window', label: 'Window', type: 'sel', opts: [['0', 'Sine'], ['1', 'KBD'], ['2', 'Rectangular']], def: '0', show: v => v.body === '1' || chimStitch(v) },
+    { k: '_h_stitch', type: 'head', label: 'Chimera stitching' },
+    { k: 'stband', label: 'Band chimera', type: 'tog', def: false, sub: 'Split the spectrum into zones, each with its own body' },
+    { k: 'nzones', label: 'Zones', type: 'num', min: 1, max: 4, step: 1, def: 2, show: v => v.stband },
+    { k: 'zown1', label: 'Zone 1 body', type: 'sel', opts: CHIM_BODY3, def: '1', show: zoneShow(0), sub: '"Both" needs layered chimera on; otherwise it uses the base body.' },
+    { k: 'zedge1', label: 'Zone 1 | 2 edge', type: 'num', min: 0, max: 96000, step: 10, def: 2000, unit: 'Hz', show: zoneShow(1) },
+    { k: 'zown2', label: 'Zone 2 body', type: 'sel', opts: CHIM_BODY3, def: '0', show: zoneShow(1) },
+    { k: 'zedge2', label: 'Zone 2 | 3 edge', type: 'num', min: 0, max: 96000, step: 10, def: 6000, unit: 'Hz', show: zoneShow(2) },
+    { k: 'zown3', label: 'Zone 3 body', type: 'sel', opts: CHIM_BODY3, def: '1', show: zoneShow(2) },
+    { k: 'zedge3', label: 'Zone 3 | 4 edge', type: 'num', min: 0, max: 96000, step: 10, def: 12000, unit: 'Hz', show: zoneShow(3) },
+    { k: 'zown4', label: 'Zone 4 body', type: 'sel', opts: CHIM_BODY3, def: '0', show: zoneShow(3) },
+    { k: 'sttime', label: 'Time chimera', type: 'tog', def: false, sub: 'Bodies take turns frame by frame; the seams are left uncancelled' },
+    { k: 'ta', label: 'Turn A body', type: 'sel', opts: [...CHIM_BODY3, ['3', 'Zones (band chimera)']], def: '1', show: v => v.sttime },
+    { k: 'holda', label: 'Turn A length', type: 'num', min: 1, max: 64, step: 1, def: 4, unit: 'frames', show: v => v.sttime },
+    { k: 'tb', label: 'Turn B body', type: 'sel', opts: [...CHIM_BODY3, ['3', 'Zones (band chimera)']], def: '0', show: v => v.sttime },
+    { k: 'holdb', label: 'Turn B length', type: 'num', min: 1, max: 64, step: 1, def: 4, unit: 'frames', show: v => v.sttime },
+    { k: 'stlayer', label: 'Layered chimera', type: 'tog', def: false, sub: 'Both bodies encode at once and share one bit budget' },
+    { k: 'split', label: 'Bit split to hybrid', type: 'num', min: 0, max: 100, step: 1, def: 50, unit: '%', show: v => v.stlayer, sub: 'The rest goes to the polyphase layer' },
+    { k: '_h_brain', type: 'head', label: 'Brain' },
+    { k: 'brain', label: 'Brain', type: 'sel', opts: [['0', 'None (bits spread blindly, Shine)'], ['1', 'Careless (rough, Xing)'], ['2', 'Proper'], ['3', 'Bendable'], ['4', 'Fooled (hears another signal)'], ['5', 'Inverted (bits go to what\'s masked)']], def: '2' },
     { k: 'quality', label: 'VBR quality', type: 'num', min: 0, max: 10, step: 0.1, def: 5, sub: '0 rough … 10 fine' },
-    { k: 'minkbps', label: 'Minimum bitrate', type: 'num', min: 0, max: 1500, step: 1, def: 0, unit: 'kbps', sub: 'Frames are padded up to it' },
-    { k: 'maxkbps', label: 'Maximum bitrate', type: 'num', min: 1, max: 1500, step: 1, def: 256, unit: 'kbps', sub: 'Set min = max for CBR-like behaviour' },
-    { k: 'reservoir', label: 'Bit reservoir', type: 'num', min: 0, max: 1000, step: 1, def: 8, unit: 'kbit' },
-    { k: 'debt', label: 'Reservoir debt', type: 'tog', def: false, sub: 'Borrow bits, then starve to repay' },
+    { k: 'tilt', label: 'Tilt', type: 'num', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB/oct', show: v => v.brain === '3', sub: 'Positive starves the highs, negative the lows' },
+    { k: 'loud', label: 'Loudness offset', type: 'num', min: -40, max: 40, step: 1, def: 0, unit: 'dB', show: v => v.brain === '3', sub: 'Louder widens upward masking and sinks the hearing threshold' },
+    { k: 'lazy', label: 'Laziness', type: 'num', min: 1, max: 64, step: 1, def: 1, unit: 'frames', show: v => v.brain === '3', sub: 'Re-analyse only every N frames' },
+    { k: 'lag', label: 'Lag', type: 'num', min: 0, max: 32, step: 1, def: 0, unit: 'frames', show: v => v.brain === '3', sub: 'Masking reacts this many frames late' },
+    { k: 'sc', label: 'Sidechain sample', type: 'file', def: '', show: v => v.brain === '4', sub: 'The brain analyses this instead of the source. Loops if shorter (switch below).' },
+    { k: 'scloop', label: 'Loop the sidechain', type: 'tog', def: true, show: v => v.brain === '4' },
+    { k: 'scgain', label: 'Sidechain level', type: 'num', min: -40, max: 40, step: 0.5, def: 0, unit: 'dB', show: v => v.brain === '4' },
+    { k: 'fallback', label: 'Without a sample', type: 'sel', opts: [['0', 'Source delayed'], ['1', 'Source reversed']], def: '0', show: v => v.brain === '4' },
+    { k: 'fooldelay', label: 'Delay', type: 'num', min: 0, max: 2000, step: 1, def: 250, unit: 'ms', show: v => v.brain === '4' && v.fallback === '0' },
     { k: 'athoff', label: 'Hearing threshold offset', type: 'num', min: -60, max: 60, step: 0.5, def: 0, unit: 'dB', sub: 'Lower keeps more lows and highs' },
-    { k: 'bandwidth', label: 'Bandwidth wall', type: 'num', min: 0, max: 96000, step: 100, def: 0, unit: 'Hz', sub: '0 = none' },
+    { k: '_h_loss', type: 'head', label: 'Loss' },
+    { k: 'erode', label: 'Bit-plane erosion', type: 'num', min: 0, max: 16, step: 1, def: 0, unit: 'bits kept', sub: '0 = off. Each band keeps only its top bits' },
+    { k: 'borrow', label: 'Band borrowing', type: 'tog', def: false, sub: 'Starved bands get a shifted copy of a lower band (SBR done wrong)' },
+    { k: 'bdist', label: 'Borrow from', type: 'num', min: 1, max: 63, step: 1, def: 4, unit: 'bands below', show: v => v.borrow || v.starve === '3' },
+    { k: 'snap', label: 'Codebook snap', type: 'tog', def: false, sub: 'Band shapes replaced by the nearest of 64 fixed shapes (TwinVQ water)' },
+    { k: 'snaphz', label: 'Snap from', type: 'num', min: 0, max: 96000, step: 10, def: 8000, unit: 'Hz up', show: v => v.snap },
+    { k: 'order', label: 'Allocation order', type: 'sel', opts: [['0', 'Low first'], ['1', 'High first'], ['2', 'Loudest first'], ['3', 'Random per frame']], def: '0', sub: 'Bands last in line are the first to starve' },
+    { k: 'cap', label: 'Per-band bit cap', type: 'num', min: 0, max: 4000, step: 1, def: 0, unit: 'bits', sub: '0 = off. Per-band curves arrive with pass 5' },
     { k: 'qcurve', label: 'Quantiser curve', type: 'sel', opts: [['0', 'Power 0.75 (MP3)'], ['1', 'Uniform (MP2)'], ['2', 'Logarithmic']], def: '0', adv: true },
     { k: 'rounding', label: 'Rounding', type: 'sel', opts: [['0', 'Nearest'], ['1', 'Toward zero'], ['2', 'Away from zero']], def: '0', adv: true },
     { k: 'deadzone', label: 'Dead zone', type: 'num', min: 0, max: 4, step: 0.05, def: 0, sub: 'Detail below it snaps to silence', adv: true },
     { k: 'noisefill', label: 'Noise fill', type: 'tog', def: false, sub: 'Zeroed bands become shaped noise', adv: true },
     { k: 'deadtop', label: 'Dead top band', type: 'tog', def: false, sub: 'Top band gets no scalefactor (MP3 sfb21)', adv: true },
+    { k: '_h_stereo', type: 'head', label: 'Stereo' },
+    { k: 'wpan', label: 'Wrong pan', type: 'tog', def: false, sub: 'Each band\'s left/right balance is stored coarsely or a frame late, so bands drift on their own' },
+    { k: 'wpmode', label: 'Wrong how', type: 'sel', opts: [['0', 'Coarse'], ['1', 'Late'], ['2', 'Coarse and late']], def: '0', show: v => v.wpan },
+    { k: 'wpsteps', label: 'Pan positions', type: 'num', min: 2, max: 16, step: 1, def: 3, show: v => v.wpan && v.wpmode !== '1', sub: '2 = hard left or hard right only' },
+    { k: 'wplate', label: 'Pan lateness', type: 'num', min: 1, max: 16, step: 1, def: 2, unit: 'frames', show: v => v.wpan && v.wpmode !== '0' },
+    { k: 'chtilt', label: 'Channel starvation', type: 'num', min: -100, max: 100, step: 1, def: 0, unit: '%', sub: 'Tilts the bit budget: negative starves the left, positive the right' },
+    { k: '_h_quirks', type: 'head', label: 'Quirks' },
+    ...CHIM_QUIRKS,
+    { k: '_h_eq', type: 'head', label: 'Equations' },
+    { k: '_eq', type: 'custom', def: [], render: chimEqRender },
+    { k: '_h_band', type: 'head', label: 'Per-band curves' },
+    { k: '_curves', type: 'custom', def: {}, render: chimCurveRender },
+    { k: '_h_file', type: 'head', label: 'File' },
+    { k: 'tag', label: 'Tag the file', type: 'tog', def: true, sub: 'Embeds the title and this whole setup (settings, equations, curves, macros, lanes) at the end of the .chim, and the original length', simple: true },
+    { k: 'title', label: 'Title', type: 'text', def: '', placeholder: 'the sample\'s name', show: v => v.tag },
+    { k: '_h_rate', type: 'head', label: 'Rate' },
+    { k: 'minkbps', label: 'Minimum bitrate', type: 'num', min: 0, max: 1500, step: 1, def: 0, unit: 'kbps', sub: 'Frames are padded up to it' },
+    { k: 'maxkbps', label: 'Maximum bitrate', type: 'num', min: 1, max: 1500, step: 1, def: 256, unit: 'kbps', sub: 'Set min = max for CBR-like behaviour' },
+    { k: 'reservoir', label: 'Bit reservoir', type: 'num', min: 0, max: 1000, step: 1, def: 8, unit: 'kbit' },
+    { k: 'debt', label: 'Reservoir debt', type: 'tog', def: false, sub: 'Borrow bits, then starve to repay' },
+    { k: 'starve', label: 'When bits run out', type: 'sel', opts: [['0', 'Drop the top bands'], ['1', 'Drop random bands'], ['2', 'Erode everything evenly'], ['3', 'Hand starved bands to the tools']], def: '2', sub: '"Top" follows the allocation order: with high first, the bottom goes' },
+    { k: 'stool', label: 'Starved bands go to', type: 'sel', opts: [['0', 'Bit-plane erosion'], ['1', 'Band borrowing'], ['2', 'Codebook snap'], ['3', 'All three in turn']], def: '3', show: v => v.starve === '3' },
+    { k: 'sbits', label: 'Starved erosion keeps', type: 'num', min: 1, max: 16, step: 1, def: 2, unit: 'bits', show: v => v.starve === '3' && (v.stool === '0' || v.stool === '3') },
+    { k: 'seed', label: 'Random seed', type: 'num', min: 1, max: 65535, step: 1, def: 1, sub: 'Random orders and drops repeat exactly until this changes' },
   ],
+  zeroDelay: true, // the decoder puts every frame back at its own start time, so output lines up with input exactly
   plan(S, v) {
-    const rate = v.rate && v.rate !== 'src' ? +v.rate : S.rate, gm = chimGeometry(v.body, v.bands, v.block), n = [];
-    if (rate !== S.rate) n.push('resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(rate));
+    const R0 = chimBase(v, S.rate), gm = chimGeometry(chimHyb(v, null), v.bands, v.block), n = [];
     if (gm.M !== Math.round(v.bands) || gm.G !== Math.round(v.block)) n.push(`geometry used: ${gm.M} bands × ${gm.L} = ${gm.G}-sample blocks`);
-    return { rate, ch: S.ch, note: n.length ? 'Before encoding: ' + n.join('; ') + '.' : '' };
+    if (v.brain === '4' && !CHIM_FILES.sc) n.push('fooled brain hears the source ' + (v.fallback === '1' ? 'reversed' : 'delayed by ' + v.fooldelay + ' ms') + ' (no sidechain sample loaded)');
+    return { rate: S.rate, outRate: R0 !== S.rate ? R0 : 0, ch: S.ch, note: n.length ? 'Before encoding: ' + n.join('; ') + '.' : '' };
   },
   async encode(S, v, input, sched) {
-    const p = { body: v.body, bands: v.bands, block: v.block, switch: v.switch, window: v.window, quality: v.quality, minkbps: v.minkbps, maxkbps: v.maxkbps,
-      reservoir: v.reservoir, debt: v.debt ? 1 : 0, athoff: v.athoff, bandwidth: v.bandwidth, qcurve: v.qcurve, rounding: v.rounding, deadzone: v.deadzone,
-      noisefill: v.noisefill ? 1 : 0, deadtop: v.deadtop ? 1 : 0 };
-    const lines = Object.entries(p).map(([k, x]) => k + ' ' + (+x));
-    if (sched) {
-      const gm = chimGeometry(String(v.body), v.bands, v.block), nfr = Math.ceil((input.frames + 16 * gm.M + 2 * gm.G) / gm.G) + 1;
-      for (const L of sched.lanes) { const vals = []; for (let f = 0; f < nfr; f++) vals.push(+laneVal(L.L, L.d, sched.t0 + (f + 0.5) * gm.G / input.rate)); lines.push('f.' + L.d.key + ' ' + vals.join(' ')); }
+    const lines = ['outrate ' + chimBase(v, input.rate)];
+    for (const c of this.controls) {
+      if (c.type === 'head' || c.type === 'file' || c.type === 'custom' || c.type === 'text' || c.k === 'rate' || c.k === 'ratec' || c.k === 'tag') continue;
+      const x = v[c.k] === undefined ? c.def : v[c.k];
+      lines.push(c.k + ' ' + (typeof x === 'boolean' ? (x ? 1 : 0) : +x));
     }
-    const files = new Map([['in.f32', f32bytes(input.data)], ['p.txt', new TextEncoder().encode(lines.join('\n') + '\n')]]);
+    const gm = chimGeometry(chimHyb(v, sched), v.bands, v.block), R0 = chimBase(v, input.rate), dur = input.frames / input.rate;
+    for (const q of v._eq || []) if (q.key && q.expr && q.expr.trim()) lines.push(`e.${q.key} ${q.mode} ${q.expr.replace(/[\r\n]+/g, ' ')}`);
+    for (const [k, pts] of Object.entries(v._curves || {})) if (pts && pts.length) lines.push('c.' + k + ' ' + pts.map(p => p[0] + ' ' + p[1]).join(' '));
+    (v._macmap || []).forEach((l, i) => l.forEach(m => lines.push(`m.${m.k} ${i + 1} ${+m.lo} ${+m.hi}`)));
+    let fooled = v.brain === '4';
+    if (sched) {
+      // the codec's frame timeline: each frame lasts block / its own rate (same rule as the encoder)
+      const RL = sched.lanes.find(L => L.d.key === 'frate'), rateAt = t => { const x = RL ? +laneVal(RL.L, RL.d, sched.t0 + t) : +v.frate; return Math.max(1000, Math.min(192000, x > 0 ? Math.round(x) : R0)); };
+      const fr = []; let T = 0; while (T < dur || !fr.length) { const r = rateAt(T); fr.push({ T, r }); T += gm.G / r; }
+      for (let e = 0, X = Math.ceil((16 * gm.M + 3 * gm.G) / gm.G) + 2; e < X; e++) { const r = rateAt(T); fr.push({ T, r }); T += gm.G / r; }
+      if (RL) lines.push('f.frate ' + fr.map(f => f.r).join(' '));
+      for (const L of sched.lanes) {
+      if (!CHIM_FRAME.has(L.d.key) || L.d.key === 'frate') continue;
+      const vals = fr.map(f => { const x = laneVal(L.L, L.d, sched.t0 + f.T + gm.G / f.r / 2); return typeof x === 'boolean' ? (x ? 1 : 0) : +x; });
+      if (L.d.key === 'brain' && vals.includes(4)) fooled = true;
+      lines.push('f.' + L.d.key + ' ' + vals.join(' '));
+      }
+    }
+    const files = new Map([['in.f32', f32bytes(input.data)]]);
+    const sc = CHIM_FILES.sc;
+    if (fooled && sc) { files.set('sc.f32', f32bytes(await resample(sc.data, sc.rate, sc.ch, input.rate, input.ch))); lines.push('scfile sc.f32'); }
+    if (v.tag) {
+      const tag = { app: 'Codec Lab', codec: 'Chimera', format: 5, title: v.title || S.name || 'untitled', made: new Date().toISOString(), vals: v, lanes: AUTO.lanes.filter(l => String(l.target).startsWith('chimera.')) };
+      files.set('tag.json', new TextEncoder().encode(JSON.stringify(tag))); lines.push('tagfile tag.json');
+    }
+    files.set('p.txt', new TextEncoder().encode(lines.join('\n') + '\n'));
     const r = await run('chimera', ['enc', 'in.f32', String(input.rate), String(input.ch), 'out.chim', 'p.txt'], files);
     const j = lastJSON(r.stdout); const f = r.out.get('out.chim');
     if (!j || !j.ok || !f) throw new Error((j && j.error) || 'Chimera encoder failed');
@@ -870,6 +1218,9 @@ ENCODERS.push({ id: 'chimera', group: 'Chimera', name: 'Chimera (pass 1: core co
     const jd = lastJSON(d.stdout); if (!jd || !jd.ok) throw new Error('Chimera decoder failed');
     return { file: f, ext: 'chim', dec: bytesF32(d.out.get('dec.f32')), rate: jd.dec_rate, ch: jd.dec_ch };
   } });
+
+{ const CHIM_SIMPLE = new Set(['rate', 'body', 'stband', 'sttime', 'stlayer', 'brain', 'quality', 'erode', 'borrow', 'snap', 'maxkbps', 'starve', 'rebuf', 'mbe', 'cheap', 'shuf', 'wpan', 'wrong', 'frate']);
+  let gl = ''; for (const c of chimEnc().controls) { if (c.type === 'head') gl = c.label; else c._grpLabel = gl; if (CHIM_SIMPLE.has(c.k)) c.simple = true; } }
 
 ENCODERS.push(
   cliEnc({ id: 'blade', group: 'MP3', name: 'BladeEnc 0.94.2 (2001)', tool: 'blade', ext: 'mp3', rates: [32000, 44100, 48000],
@@ -1273,19 +1624,43 @@ function buildEncSel() {
 function selectEnc(id) {
   ENC = ENCODERS.find(e => e.id === id); store.set('enc', id);
   const saved = store.get('v.' + id, {}); VALS = {};
-  for (const c of ENC.controls) VALS[c.k] = saved[c.k] !== undefined ? saved[c.k] : c.def;
+  for (const c of ENC.controls) { const d = c.def !== null && typeof c.def === 'object' ? JSON.parse(JSON.stringify(c.def)) : c.def; VALS[c.k] = saved[c.k] !== undefined ? saved[c.k] : d; }
   $('#encDesc').textContent = ENC.desc; buildCtls(); updateFmt(); renderLanes(); refreshAutoMarks();
 }
 function buildCtls() {
   const box = $('#ctls'); box.innerHTML = '';
   const main = document.createElement('div'), adv = document.createElement('details');
   adv.innerHTML = '<summary>Advanced</summary>';
+  if (ENC.views) {   // Simple / Deep switch (Chimera)
+    const v = document.createElement('div'); v.className = 'btns ab viewsw';
+    for (const [k, t] of [['simple', 'Simple'], ['deep', 'Deep']]) { const b = document.createElement('button'); b.textContent = t; b.className = store.get('view.' + ENC.id, 'deep') === k ? 'on' : ''; b.onclick = () => { store.set('view.' + ENC.id, k); buildCtls(); }; v.appendChild(b); }
+    main.appendChild(v);
+  }
+  let grp = null;
   for (const c of ENC.controls) {
+    if (c.type === 'head') {
+      grp = c.k; const h = document.createElement('div'); h.className = 'ctlhead'; h.dataset.k = c.k;
+      if (ENC.views) { const coll = store.get('coll.' + ENC.id, {}); h.textContent = (coll[c.k] ? '▸ ' : '▾ ') + c.label; h.classList.add('fold'); h.onclick = () => { const cl = store.get('coll.' + ENC.id, {}); cl[c.k] = !cl[c.k]; store.set('coll.' + ENC.id, cl); h.textContent = (cl[c.k] ? '▸ ' : '▾ ') + c.label; refreshShow(); }; }
+      else h.textContent = c.label;
+      (c.adv ? adv : main).appendChild(h); continue;
+    }
+    c._grp = grp;
+    if (c.type === 'custom') { const d = document.createElement('div'); d.className = 'custom'; d.dataset.k = c.k; (c.adv ? adv : main).appendChild(d); c.render(d); continue; }
     const row = document.createElement('div'); row.className = 'row'; row.dataset.k = c.k;
     const lab = document.createElement('label'); lab.textContent = c.label; row.appendChild(lab);
     const ctl = document.createElement('div'); ctl.className = 'ctl'; row.appendChild(ctl);
     let el;
-    if (c.type === 'sel') { el = document.createElement('select'); for (const [v, t] of c.opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; el.appendChild(o); } el.value = String(VALS[c.k]); el.onchange = () => set(c, el.value); }
+    if (c.type === 'file') {
+      if (VALS[c.k] && !CHIM_FILES[c.k]) VALS[c.k] = ''; // audio lives in memory only, so a name from an earlier session is cleared
+      const nm = document.createElement('span'); nm.className = 'val'; nm.textContent = VALS[c.k] || 'none';
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.wav,.aif,.aiff,.mp3,.m4a,.flac,.ogg'; inp.style.display = 'none';
+      const ld = document.createElement('button'); ld.textContent = 'Load…'; ld.onclick = () => inp.click();
+      const cl = document.createElement('button'); cl.textContent = 'Clear'; cl.onclick = () => { delete CHIM_FILES[c.k]; nm.textContent = 'none'; set(c, ''); };
+      inp.onchange = async () => { const f = inp.files[0]; inp.value = ''; if (!f) return; try { busy('Loading sidechain…'); const a = await readAudio(f); CHIM_FILES[c.k] = a; nm.textContent = a.name; set(c, a.name); } catch (e) { alert('Could not read that file: ' + e.message); } finally { busy(); } };
+      ctl.appendChild(ld); ctl.appendChild(cl); ctl.appendChild(nm); ctl.appendChild(inp);
+    }
+    else if (c.type === 'text') { el = document.createElement('input'); el.type = 'text'; el.value = VALS[c.k] || ''; el.placeholder = c.placeholder || ''; el.onchange = () => set(c, el.value); }
+    else if (c.type === 'sel') { el = document.createElement('select'); for (const [v, t] of c.opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; el.appendChild(o); } el.value = String(VALS[c.k]); el.onchange = () => set(c, el.value); }
     else if (c.type === 'tog') { el = document.createElement('input'); el.type = 'checkbox'; el.checked = !!VALS[c.k]; el.onchange = () => set(c, el.checked); }
     else {
       el = document.createElement('input'); el.type = 'range'; el.min = c.min; el.max = c.max; el.step = c.step; el.value = VALS[c.k];
@@ -1305,7 +1680,18 @@ function buildCtls() {
 const dec = s => { const t = String(s); return t.includes('.') ? t.split('.')[1].length : 0; };
 function set(c, v) { VALS[c.k] = v; save(); refreshShow(); updateFmt(); renderLanes(); refreshAutoMarks(); }
 function save() { store.set('v.' + ENC.id, VALS); }
-function refreshShow() { for (const c of ENC.controls) { const on = !c.show || c.show(VALS); document.querySelectorAll(`#ctls [data-k="${c.k}"]`).forEach(el => el.style.display = on ? '' : 'none'); } }
+function refreshShow() {
+  const view = ENC.views ? store.get('view.' + ENC.id, 'deep') : 'deep', coll = ENC.views ? store.get('coll.' + ENC.id, {}) : {};
+  const simpleGroups = new Set(ENC.controls.filter(c => c.simple).map(c => c._grp));
+  for (const c of ENC.controls) {
+    let on = !c.show || c.show(VALS);
+    if (ENC.views) {
+      if (view === 'simple') on = on && (c.type === 'head' ? simpleGroups.has(c.k) : !!c.simple);
+      else if (c.type !== 'head' && coll[c._grp]) on = false;
+    }
+    document.querySelectorAll(`#ctls [data-k="${c.k}"]`).forEach(el => el.style.display = on ? '' : 'none');
+  }
+}
 function updateFmt() {
   if (!ENC) return;
   if (!SRC) { $('#fmtInfo').textContent = ''; return; }
@@ -1372,6 +1758,7 @@ function measureDelay(dec, ch, rate) {
 function preroll(data, ch, n) { if (!n) return data; const o = new Float32Array(data.length + n * ch); o.set(data, n * ch); return o; }
 const delayCache = new Map();
 async function getDelay(e, v, S, prog) {
+  if (e.zeroDelay) { const p = e.plan(S, v); return { lag: 0, how: 'exact: the decoder removes its own delay', pre: 0, preLag: 0, rate: p.outRate || p.rate }; }
   const key = e.id + '|' + JSON.stringify(v) + '|' + S.rate + '|' + S.ch;
   if (delayCache.has(key)) return delayCache.get(key);
   const plan = e.plan(S, v);
@@ -1584,7 +1971,69 @@ $('#renderBtn').onclick = async () => {
     $('#exKind').options[0].textContent = single ? "Codec's own file" : "Codec files (zip, one per chunk)";
     $('#exKind').querySelector('[value=steps]').disabled = !R.chained;
   } catch (err) { console.error(err); $('#resInfo').innerHTML = `<span class="err">${String(err.message || err)}</span>`; toast('Render failed'); }
-  busy(false);
+  busy(false); chimDecRefresh();
+};
+
+// ---------------- Chimera decoder: re-decode a .chim with the file's own quirks or an override ----------------
+const CHIMDEC = Object.assign({ ov: false }, ...CHIM_QUIRKS.map(c => ({ [c.k]: c.def })), store.get('chimdec') || {});
+function chimCurrent() {
+  if (RES && RES.ext === 'chim' && RES.file && !RES.chained) return { bytes: RES.file, from: 'the last Chimera render' };
+  if (SRC && SRC.chim) return { bytes: SRC.chim, from: 'the loaded file ' + SRC.name + '.chim' };
+  return null;
+}
+function buildMini(box, ctls, vals, onSet) {
+  box.innerHTML = '';
+  const show = () => { for (const c of ctls) box.querySelectorAll(`[data-k="${c.k}"]`).forEach(el => el.style.display = !c.show || c.show(vals) ? '' : 'none'); };
+  for (const c of ctls) {
+    const row = document.createElement('div'); row.className = 'row'; row.dataset.k = c.k;
+    const lab = document.createElement('label'); lab.textContent = c.label; row.appendChild(lab);
+    const ctl = document.createElement('div'); ctl.className = 'ctl'; row.appendChild(ctl);
+    const setv = v => { vals[c.k] = v; onSet(); show(); };
+    if (c.type === 'sel') { const el = document.createElement('select'); for (const [v, t] of c.opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; el.appendChild(o); } el.value = vals[c.k]; el.onchange = () => setv(el.value); ctl.appendChild(el); }
+    else if (c.type === 'tog') { const el = document.createElement('input'); el.type = 'checkbox'; el.checked = !!vals[c.k]; el.onchange = () => setv(el.checked); ctl.appendChild(el); }
+    else {
+      const el = document.createElement('input'); el.type = 'range'; el.min = c.min; el.max = c.max; el.step = c.step; el.value = vals[c.k];
+      const val = document.createElement('span'); val.className = 'val'; const txt = () => val.textContent = (+vals[c.k]).toFixed(dec(c.step)) + (c.unit ? ' ' + c.unit : ''); txt();
+      el.oninput = () => { vals[c.k] = +el.value; txt(); }; el.onchange = () => setv(+el.value);
+      val.onclick = () => { const t = prompt(c.label + (c.unit ? ' (' + c.unit + ')' : ''), vals[c.k]); if (t === null) return; const n = Math.min(c.max, Math.max(c.min, +t)); if (!isNaN(n)) { el.value = n; setv(n); txt(); } };
+      ctl.appendChild(el); ctl.appendChild(val);
+    }
+    box.appendChild(row);
+    if (c.sub) { const sd = document.createElement('div'); sd.className = 'sub'; sd.textContent = c.sub; sd.dataset.k = c.k; box.appendChild(sd); }
+  }
+  show();
+}
+function chimDecRefresh() {
+  const cur = chimCurrent(); $('#chimDecCard').style.display = cur ? '' : 'none'; if (!cur) return;
+  $('#chimDecSrc').textContent = 'Re-decodes ' + cur.from + ' (' + (cur.bytes.length / 1024).toFixed(1) + ' KB). Without an override it plays exactly as the file says; with one, every quirk below replaces the file\'s own.';
+  $('#chimOv').checked = CHIMDEC.ov; $('#chimDecCtls').style.display = CHIMDEC.ov ? '' : 'none';
+  const tg = chimTag(cur.bytes); $('#chimTagBtn').style.display = tg && tg.vals ? '' : 'none';
+  if (tg) $('#chimDecSrc').textContent += ' Its tag says "' + tg.title + '"' + (tg.made ? ', made ' + tg.made.slice(0, 10) : '') + '.';
+}
+$('#chimTagBtn').onclick = () => { const cur = chimCurrent(), tg = cur && chimTag(cur.bytes); if (!tg || !tg.vals) return; chimLoadPreset({ name: 'the setup from "' + tg.title + '"', vals: tg.vals, lanes: tg.lanes || [] }); };
+$('#chimOv').onchange = () => { CHIMDEC.ov = $('#chimOv').checked; store.set('chimdec', CHIMDEC); chimDecRefresh(); };
+buildMini($('#chimDecCtls'), CHIM_QUIRKS, CHIMDEC, () => store.set('chimdec', CHIMDEC));
+$('#chimDecBtn').onclick = async () => {
+  const cur = chimCurrent(); if (!cur || !SRC) return; stopPlay(); const t0 = performance.now(); busy('Decoding…');
+  try {
+    const ov = CHIMDEC.ov ? CHIM_QUIRKS.map(c => c.k + ' ' + (typeof CHIMDEC[c.k] === 'boolean' ? (CHIMDEC[c.k] ? 1 : 0) : +CHIMDEC[c.k])).join('\n') + '\n' : null;
+    const d = await decodeChim(cur.bytes, ov), j = d.info, enc = ENCODERS.find(e => e.id === 'chimera');
+    const frames = d.data.length / d.ch, bytes = cur.bytes;
+    const seg = { enc, file: bytes, ext: 'chim', rate: d.rate, dl: { lag: 0, how: 'exact: the decoder removes its own delay', pre: 0, preLag: 0, rate: d.rate } };
+    RES = { rate: d.rate, ch: d.ch, data: d.data, frames, encName: 'Chimera (re-decoded)', srcRateData: null, file: bytes, ext: 'chim', segs: [seg], steps: null, chained: false };
+    let peak = 0; for (let i = 0; i < d.data.length; i++) { const a = Math.abs(d.data[i]); if (a > peak) peak = a; }
+    const st = [];
+    if (j.bit_error_frames) st.push(`${j.bit_error_frames} frames hit by bit errors (${j.bits_flipped} bits)` + (j.muted ? `, ${j.muted} muted` : '') + (j.repeated ? `, ${j.repeated} repeated` : ''));
+    if (j.stalls) st.push(`${j.stalls} rebuffering stalls, ${j.skipped} frames skipped catching up`);
+    if (j.shuffled_windows) st.push(`${j.shuffled_windows} windows shuffled`);
+    let info = `${fmtRate(d.rate)} · ${fmtCh(d.ch)} · re-decoded ${CHIMDEC.ov ? 'with your quirk override' : 'with the file\'s own quirks'}<br>${st.length ? st.join(' · ') : 'no stalls, bit errors or shuffles in this decode'}`;
+    if (peak > 1) info += `<br><span class="warn">decoded peak ${(20 * Math.log10(peak)).toFixed(2)} dBFS — over full scale; 24-bit/16-bit WAV export will clip, 32-bit float keeps it</span>`;
+    $('#resStat').textContent = ((performance.now() - t0) / 1000).toFixed(1) + ' s'; $('#resInfo').innerHTML = info;
+    drawWave($('#resWave'), d.data, d.ch, '#4fe3d8');
+    $('#exBtn').disabled = false; offered = null; $('#exBtn').textContent = 'Save';
+    $('#exKind').options[0].textContent = "Codec's own file"; $('#exKind').querySelector('[value=steps]').disabled = true;
+  } catch (err) { console.error(err); $('#resInfo').innerHTML = `<span class="err">${String(err.message || err)}</span>`; toast('Decode failed'); }
+  busy(false); chimDecRefresh();
 };
 
 // ---------------- automation ui ----------------
@@ -1603,7 +2052,7 @@ function buildAddLane() {
   for (const t in GLOBAL_TARGETS) { const o = document.createElement('option'); o.value = t; o.textContent = laneDesc(t).label; og.appendChild(o); }
   sel.appendChild(og);
   const encs = new Set([ENC.id]); const el = AUTO.lanes.find(L => L.target === 'g.enc'); if (el) el.pts.forEach(p => encs.add(p[1]));
-  for (const id of encs) { const e = byId(id); if (!e || !e.controls.length) continue; const g = document.createElement('optgroup'); g.label = e.name; for (const c of e.controls) { const o = document.createElement('option'); o.value = id + '.' + c.k; o.textContent = c.label; g.appendChild(o); } sel.appendChild(g); }
+  for (const id of encs) { const e = byId(id); if (!e || !e.controls.length) continue; const g = document.createElement('optgroup'); g.label = e.name; for (const c of e.controls) { if (c.type === 'head' || c.type === 'file' || c.type === 'custom' || c.type === 'text') continue; const o = document.createElement('option'); o.value = id + '.' + c.k; o.textContent = c.label; g.appendChild(o); } sel.appendChild(g); }
 }
 $('#addLane').onchange = e => {
   const t = e.target.value; e.target.value = ''; if (!t) return;
@@ -1814,7 +2263,7 @@ function presetSummary(p) {
   const e = byId(p.enc); if (!e) return 'encoder not available';
   const v = p.vals, parts = [];
   for (const c of e.controls) {
-    if (c.adv || (c.show && !c.show(v)) || v[c.k] === undefined) continue;
+    if (c.type === 'head' || c.type === 'file' || c.type === 'custom' || c.type === 'text' || c.adv || (c.show && !c.show(v)) || v[c.k] === undefined) continue;
     const x = v[c.k], lab = c.label.replace(/\s*\(.*?\)/g, '');
     if (c.type === 'sel') { if (c.k === 'rate' && x === 'src') continue; const o = c.opts.find(o => String(o[0]) === String(x)); parts.push(o ? o[1] : x); }
     else if (c.type === 'tog') { if (x) parts.push(lab); }
@@ -1891,7 +2340,7 @@ $('#bWhat').onchange = e => { BATCH.what = e.target.value; saveBatch(); };
 $('#batchSrcAdd').onclick = () => $('#batchFiles').click();
 async function readAudio(f) {
   const buf = await f.arrayBuffer();
-  let s = parseWav(buf) || parseAiff(buf); if (!s) s = await decodeOther(buf.slice(0));
+  let s; if (isChim(f.name, buf)) s = await decodeChim(new Uint8Array(buf)); else { s = parseWav(buf) || parseAiff(buf); if (!s) s = await decodeOther(buf.slice(0)); }
   if (s.ch > 2) { const fr = s.data.length / s.ch, o = new Float32Array(fr * 2); for (let i = 0; i < fr; i++) { o[i * 2] = s.data[i * s.ch]; o[i * 2 + 1] = s.data[i * s.ch + 1]; } s.data = o; s.ch = 2; }
   s.name = f.name.replace(/\.[^.]+$/, ''); s.frames = s.data.length / s.ch; return s;
 }
