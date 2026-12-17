@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Codec Lab">
+<meta name="theme-color" content="#0d0f10">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Codec Lab</title>
+<style>
+:root{
+  --bg:#0d0f10; --panel:#17191b; --panel2:#1f2225; --line:#2b2f33; --dim:#6b7177; --txt:#d7dadc;
+  --amber:#ffb23e; --amber2:#c98418; --cyan:#4fe3d8; --red:#ff5a4f; --green:#8be36a; --violet:#b48cff;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --sans:-apple-system,system-ui,"Helvetica Neue",sans-serif;
+  --top:env(safe-area-inset-top); --bot:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:0 10px;height:36px;touch-action:manipulation}
+button:active{background:#2c3135}
+button.on{background:var(--amber);color:#1b1305;border-color:var(--amber)}
+button.go{background:var(--amber);color:#1b1305;border-color:var(--amber);font-weight:700}
+button:disabled{opacity:.4}
+select,input[type=number]{font:inherit;color:var(--txt);background:#0b0c0d;border:1px solid var(--line);border-radius:6px;height:34px;padding:0 6px;max-width:100%}
+input[type=range]{-webkit-appearance:none;appearance:none;background:none;border:0;height:30px;padding:0;width:100%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:#2b2f33;border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--amber);margin-top:-9px;border:2px solid #0d0f10}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--amber)}
+#app{display:flex;flex-direction:column;min-height:100%;padding-top:var(--top);padding-bottom:calc(var(--bot) + 16px)}
+#top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:8px;background:#0a0b0c;border-bottom:1px solid var(--line)}
+#logo{font:800 13px var(--mono);letter-spacing:.22em;color:var(--amber);margin-right:auto}
+#logo i{font-style:normal;color:var(--dim)}
+.card{margin:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.card h2{margin:0 0 8px;font:700 11px var(--mono);letter-spacing:.18em;color:var(--dim);text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.card h2 span{margin-left:auto;color:var(--cyan);letter-spacing:0;text-transform:none;font-weight:400}
+canvas.wave{width:100%;height:64px;display:block;background:#0b0c0d;border-radius:6px}
+.info{font:12px var(--mono);color:var(--cyan);margin-top:6px;line-height:1.5;word-break:break-word}
+.note{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.45}
+.warn{color:var(--amber)}
+.err{color:var(--red)}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.sub{font:700 10px var(--mono);letter-spacing:.14em;color:var(--dim);text-transform:uppercase;margin:10px 0 4px}
+.item{display:flex;align-items:center;gap:6px;margin:4px 0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:12px}
+.item .t{flex:1;min-width:0;line-height:1.35}
+.item .t b{color:#e6e8ea;font-weight:600}
+.item .t i{color:var(--dim);font-style:normal}
+.item button{flex:0 0 auto;padding:6px 9px;font-size:12px}
+.row>label{flex:0 0 42%;font-size:13px;color:#b9bec2}
+.row>.ctl{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+.row>.ctl select{flex:1}
+.row .val{font:12px var(--mono);color:var(--amber);min-width:54px;text-align:right}
+.sub{font-size:11px;color:var(--dim);margin:-2px 0 6px 42%;padding-left:8px;line-height:1.35}
+details{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+summary{font:700 11px var(--mono);letter-spacing:.14em;color:var(--violet);text-transform:uppercase;padding:6px 0;list-style:none}
+summary::before{content:'▸ '}
+details[open] summary::before{content:'▾ '}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btns button{flex:1}
+#encSel{width:100%;height:40px;font-weight:600}
+#encDesc{font-size:12px;color:#aab0b5;margin:6px 0 2px;line-height:1.45}
+.lane{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.lhead{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px;flex-wrap:wrap}
+.lhead .ln{font-weight:600;color:#c9ced2}
+.lhead .lv{margin-left:auto;font:11px var(--mono);color:var(--amber)}
+.badge{font:10px var(--mono);padding:2px 6px;border-radius:4px;background:#2b2f33;color:#aab0b5}
+.badge.frame{background:#163a37;color:var(--cyan)}
+.badge.sample{background:#1f3317;color:var(--green)}
+.badge.chunk{background:#3a2a10;color:var(--amber)}
+canvas.lanecv{width:100%;height:84px;display:block;border-radius:6px;touch-action:none}
+.lbtns{display:flex;gap:6px;margin-top:6px}
+.lbtns button{flex:1;height:30px;font-size:12px}
+.row>label.auto::after{content:' · automated';color:var(--violet);font-size:11px}
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:20;flex-direction:column;gap:10px}
+#busy.on{display:flex}
+#busy .t{font:13px var(--mono);color:var(--amber)}
+#busy .spin{width:34px;height:34px;border:3px solid #333;border-top-color:var(--amber);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:calc(var(--bot) + 20px);transform:translateX(-50%);background:#24282c;border:1px solid var(--line);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90%}
+#toast.on{opacity:1}
+.ab button.on{background:var(--cyan);border-color:var(--cyan);color:#06201e}
+#playBtn.on{background:var(--green);border-color:var(--green);color:#0d1a08}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div id="logo">CODEC<i>·</i>LAB</div>
+    <button id="loadBtn">Load sample</button>
+    <input type="file" id="fileIn" accept="audio/*,.wav,.aif,.aiff,.aifc,.mp3,.m4a,.flac,.caf,.ogg" hidden>
+  </div>
+
+  <div class="card">
+    <h2>Source <span id="srcName">no sample</span></h2>
+    <canvas class="wave" id="srcWave"></canvas>
+    <div class="info" id="srcInfo">Load a sample to begin.</div>
+  </div>
+
+  <div class="card">
+    <h2>Encoder</h2>
+    <select id="encSel"></select>
+    <div id="encDesc"></div>
+    <div class="info" id="fmtInfo"></div>
+    <div id="ctls"></div>
+  </div>
+
+  <div class="card">
+    <h2>Chain &amp; generations <span id="chainStat"></span></h2>
+    <div class="note">Stage 1 is the encoder above, with its automation. Each added stage re-encodes the decoded audio of the one before. A generation is the whole chain; more generations feed each one's output back in.</div>
+    <div id="chainList"></div>
+    <div class="btns"><button id="chainAdd">+ Add the encoder above as a stage</button></div>
+    <div class="row"><label>Generations</label><div class="ctl"><input type="range" id="gensIn" min="1" max="100" step="1"><span class="val" id="gensInV"></span></div></div>
+    <div class="row"><label>Between steps</label><div class="ctl"><select id="hopIn"><option value="16">16-bit (clips, like re-saved files)</option><option value="float">32-bit float (no clips)</option></select></div></div>
+    <div class="row"><label>Keep audio of every step</label><div class="ctl"><input type="checkbox" id="keepIn"></div></div>
+    <div class="note">With "keep" on, Export can include a WAV of every stage and generation (16-bit). Codec files of every step are always kept.</div>
+  </div>
+
+  <div class="card">
+    <h2>Automation</h2>
+    <div class="row"><label>Dry/wet mix</label><div class="ctl"><input type="range" id="mixIn" min="0" max="100" step="1"><span class="val" id="mixInV"></span></div></div>
+    <div class="btns"><select id="addLane" style="flex:2"></select><button id="importAll">Import</button><button id="exportAll">Export</button></div>
+    <input type="file" id="bpIn" accept=".txt,text/plain" multiple hidden>
+    <div class="note" id="autoEmpty">Add a lane, then tap to place dots: the value ramps straight to the next dot (numeric choices like bitrates step through every value on the way; other choices hold until the next dot). Drag a dot to move it, double-tap it to delete. Lanes save and load as plain-text breakpoint files (one "time value" pair per line).</div>
+    <div id="lanes"></div>
+    <div id="chunkOpts">
+      <div class="note">Chunked lanes re-encode the sample in chunks, each with that chunk's settings; per-frame lanes change inside the encoder itself.</div>
+      <div class="row"><label>Chunk size</label><div class="ctl"><input type="range" id="chunkIn" min="10" max="2000" step="10"><span class="val" id="chunkInV"></span></div></div>
+      <div class="row"><label>Joins</label><div class="ctl"><select id="joinIn"><option value="cut">Hard cut</option><option value="xfade">Crossfade</option></select></div></div>
+      <div class="row" id="xfRow"><label>Crossfade length</label><div class="ctl"><input type="range" id="xfIn" min="1" max="200" step="1"><span class="val" id="xfInV"></span></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Render <span id="resStat"></span></h2>
+    <div class="btns"><button class="go" id="renderBtn" disabled>Render</button></div>
+    <canvas class="wave" id="resWave" style="margin-top:8px"></canvas>
+    <div class="info" id="resInfo"></div>
+  </div>
+
+  <div class="card">
+    <h2>Preview</h2>
+    <div class="btns ab"><button id="abA" class="on">Original</button><button id="abB">Encoded</button></div>
+    <div class="btns" style="margin-top:6px"><button id="playBtn" disabled>Play</button><button id="loopBtn">Loop</button></div>
+    <div class="note">A/B switches instantly while playing. The encoded side is played back at the source rate so both sides play through the same path.</div>
+  </div>
+
+  <div class="card">
+    <h2>Export</h2>
+    <div class="row"><label>File</label><div class="ctl"><select id="exKind"><option value="codec">Codec's own file</option><option value="wav">WAV (decoded)</option><option value="steps" disabled>Every chain step (zip)</option></select></div></div>
+    <div id="exWavOpts">
+      <div class="row"><label>WAV sample rate</label><div class="ctl"><select id="exRate"><option value="codec">Codec rate</option><option value="orig">Original rate</option></select></div></div>
+      <div class="row"><label>WAV bit depth</label><div class="ctl"><select id="exDepth"><option value="24">24-bit</option><option value="16">16-bit (TPDF dither)</option><option value="32">32-bit float</option></select></div></div>
+    </div>
+    <div class="btns"><button id="exBtn" disabled>Save</button></div>
+    <div class="note" id="exNote">The WAV is the encoded file decoded back to audio, so every artifact is in it.</div>
+  </div>
+
+  <div class="card">
+    <h2>Batch <span id="batchStat"></span></h2>
+    <div class="note">Render several encoder settings (and samples) in one go and get a single zip. Each preset is a snapshot of an encoder and its settings.</div>
+    <div class="sub">Presets</div>
+    <div id="batchList"></div>
+    <div class="btns"><button id="batchAdd">+ Add the encoder above</button></div>
+    <div class="sub">Samples</div>
+    <div id="batchSrcList"></div>
+    <div class="btns"><button id="batchSrcAdd">+ Add samples…</button></div>
+    <input type="file" id="batchFiles" accept="audio/*,.wav,.aif,.aiff,.aifc,.mp3,.m4a,.flac,.caf,.ogg" multiple hidden>
+    <div class="row"><label>Use automation</label><div class="ctl"><input type="checkbox" id="bAuto"></div></div>
+    <div class="row"><label>Use chain &amp; generations</label><div class="ctl"><input type="checkbox" id="bChain"></div></div>
+    <div class="row"><label>Include</label><div class="ctl"><select id="bWhat"><option value="wav">WAV only</option><option value="codec">Codec files only</option><option value="both">WAV + codec files</option></select></div></div>
+    <div class="note">WAVs use the rate and bit depth chosen under Export. Automation lanes only affect presets of the encoder they belong to; global lanes affect all.</div>
+    <div class="btns"><button class="go" id="batchGo" disabled>Render batch</button></div>
+    <div class="info" id="batchInfo"></div>
+  </div>
+</div>
+<div id="busy"><div class="spin"></div><div class="t" id="busyT">Working…</div></div>
+<div id="toast"></div>
+
+<script id="workerSrc" type="text/plain">
+// ---------- encoder worker: runs WebAssembly command-line encoders on an in-memory folder ----------
+class WasiExit { constructor(code) { this.code = code; } }
+function runWasi(module, args, files) {
+  const fs = new Map();
+  for (const [k, v] of files) fs.set(k, { data: v, size: v.length });
+  const fds = new Map();
+  fds.set(0, { type: 'in' }); fds.set(1, { type: 'out', buf: [] }); fds.set(2, { type: 'out', buf: [] });
+  fds.set(3, { type: 'dir', name: '.' });
+  let nextFd = 4, mem = null;
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const argBytes = args.map(a => enc.encode(a + '\0'));
+  const dv = () => new DataView(mem.buffer);
+  const u8 = () => new Uint8Array(mem.buffer);
+  const str = (p, l) => dec.decode(u8().subarray(p, p + l));
+  const norm = p => p.replace(/^\.\//, '').replace(/^\/+/, '');
+  const grow = (f, need) => { if (need > f.data.length) { const n = new Uint8Array(Math.max(need, f.data.length * 2 + 65536)); n.set(f.data.subarray(0, f.size)); f.data = n; } };
+  const E = { BADF: 8, EXIST: 20, INVAL: 28, NOENT: 44, NOSYS: 52, NOTDIR: 54 };
+  const imp = {
+    args_sizes_get(c, s) { dv().setUint32(c, args.length, true); dv().setUint32(s, argBytes.reduce((a, b) => a + b.length, 0), true); return 0; },
+    args_get(argv, buf) { let p = buf; argBytes.forEach((b, i) => { dv().setUint32(argv + i * 4, p, true); u8().set(b, p); p += b.length; }); return 0; },
+    environ_sizes_get(c, s) { dv().setUint32(c, 0, true); dv().setUint32(s, 0, true); return 0; },
+    environ_get() { return 0; },
+    clock_time_get(id, prec, out) { dv().setBigUint64(out, BigInt(Math.round(performance.now() * 1e6)), true); return 0; },
+    random_get(p, l) { crypto.getRandomValues(u8().subarray(p, p + l)); return 0; },
+    fd_prestat_get(fd, out) { if (fd !== 3) return E.BADF; dv().setUint8(out, 0); dv().setUint32(out + 4, 1, true); return 0; },
+    fd_prestat_dir_name(fd, p) { if (fd !== 3) return E.BADF; u8()[p] = 46; return 0; },
+    fd_fdstat_get(fd, out) {
+      const f = fds.get(fd); if (!f) return E.BADF; const d = dv();
+      d.setUint8(out, f.type === 'dir' ? 3 : f.type === 'file' ? 4 : 2); d.setUint16(out + 2, 0, true);
+      d.setBigUint64(out + 8, 0xffffffffn, true); d.setBigUint64(out + 16, 0xffffffffn, true); return 0;
+    },
+    fd_fdstat_set_flags() { return 0; },
+    fd_filestat_get(fd, out) {
+      const f = fds.get(fd); if (!f) return E.BADF; const d = dv();
+      for (let i = 0; i < 64; i += 8) d.setBigUint64(out + i, 0n, true);
+      d.setUint8(out + 16, f.type === 'dir' ? 3 : f.type === 'file' ? 4 : 2); d.setBigUint64(out + 24, 1n, true);
+      if (f.type === 'file') d.setBigUint64(out + 32, BigInt(fs.get(f.name).size), true);
+      return 0;
+    },
+    path_filestat_get(dirfd, flags, p, l, out) {
+      const name = norm(str(p, l)); const d = dv();
+      for (let i = 0; i < 64; i += 8) d.setBigUint64(out + i, 0n, true);
+      if (name === '' || name === '.') { d.setUint8(out + 16, 3); return 0; }
+      const f = fs.get(name); if (!f) return E.NOENT;
+      d.setUint8(out + 16, 4); d.setBigUint64(out + 24, 1n, true); d.setBigUint64(out + 32, BigInt(f.size), true); return 0;
+    },
+    path_open(dirfd, dirflags, p, l, oflags, rb, ri, fdflags, outfd) {
+      const name = norm(str(p, l));
+      if (name === '' || name === '.') { const fd = nextFd++; fds.set(fd, { type: 'dir', name: '.' }); dv().setUint32(outfd, fd, true); return 0; }
+      if (oflags & 2) return E.NOTDIR;
+      let f = fs.get(name);
+      if (!f) { if (!(oflags & 1)) return E.NOENT; f = { data: new Uint8Array(65536), size: 0 }; fs.set(name, f); }
+      else if (oflags & 4) return E.EXIST;
+      if (oflags & 8) f.size = 0;
+      const fd = nextFd++; fds.set(fd, { type: 'file', name, pos: 0, append: !!(fdflags & 1) }); dv().setUint32(outfd, fd, true); return 0;
+    },
+    fd_read(fd, iovs, n, nread) {
+      const f = fds.get(fd); if (!f) return E.BADF; let total = 0; const d = dv();
+      if (f.type === 'file') {
+        const file = fs.get(f.name);
+        for (let i = 0; i < n; i++) {
+          const ptr = d.getUint32(iovs + i * 8, true), len = d.getUint32(iovs + i * 8 + 4, true);
+          const take = Math.max(0, Math.min(len, file.size - f.pos));
+          u8().set(file.data.subarray(f.pos, f.pos + take), ptr); f.pos += take; total += take; if (take < len) break;
+        }
+      }
+      d.setUint32(nread, total, true); return 0;
+    },
+    fd_write(fd, iovs, n, nw) {
+      const f = fds.get(fd); if (!f) return E.BADF; let total = 0; const d = dv();
+      for (let i = 0; i < n; i++) {
+        const ptr = d.getUint32(iovs + i * 8, true), len = d.getUint32(iovs + i * 8 + 4, true);
+        const chunk = u8().slice(ptr, ptr + len);
+        if (f.type === 'out') f.buf.push(chunk);
+        else if (f.type === 'file') { const file = fs.get(f.name); if (f.append) f.pos = file.size; grow(file, f.pos + len); file.data.set(chunk, f.pos); f.pos += len; if (f.pos > file.size) file.size = f.pos; }
+        total += len;
+      }
+      dv().setUint32(nw, total, true); return 0;
+    },
+    fd_seek(fd, off, whence, out) {
+      const f = fds.get(fd); if (!f || f.type !== 'file') return E.BADF;
+      const size = fs.get(f.name).size; off = Number(off);
+      const np = whence === 0 ? off : whence === 1 ? f.pos + off : size + off;
+      if (np < 0) return E.INVAL; f.pos = np; dv().setBigUint64(out, BigInt(np), true); return 0;
+    },
+    fd_tell(fd, out) { const f = fds.get(fd); if (!f) return E.BADF; dv().setBigUint64(out, BigInt(f.pos || 0), true); return 0; },
+    fd_close(fd) { if (fd > 3) fds.delete(fd); return 0; },
+    fd_sync() { return 0; }, fd_datasync() { return 0; },
+    fd_filestat_set_size(fd, size) { const f = fds.get(fd); if (!f || f.type !== 'file') return E.BADF; const file = fs.get(f.name); size = Number(size); grow(file, size); if (size > file.size) file.data.fill(0, file.size, size); file.size = size; return 0; },
+    fd_readdir() { return E.NOSYS; },
+    path_unlink_file(dirfd, p, l) { return fs.delete(norm(str(p, l))) ? 0 : E.NOENT; },
+    path_remove_directory() { return E.NOSYS; },
+    path_create_directory() { return E.NOSYS; },
+    path_rename(fd1, p1, l1, fd2, p2, l2) { const a = norm(str(p1, l1)), b = norm(str(p2, l2)); const f = fs.get(a); if (!f) return E.NOENT; fs.delete(a); fs.set(b, f); return 0; },
+    poll_oneoff(i, o, n, ne) { dv().setUint32(ne, 0, true); return 0; },
+    sched_yield() { return 0; },
+    proc_exit(code) { throw new WasiExit(code); },
+  };
+  const proxy = new Proxy(imp, { get: (t, k) => t[k] || (() => E.NOSYS) });
+  const inst = new WebAssembly.Instance(module, { wasi_snapshot_preview1: proxy });
+  mem = inst.exports.memory;
+  let code = 0;
+  try { inst.exports._start(); } catch (e) { if (e instanceof WasiExit) code = e.code; else throw e; }
+  const cat = b => { const n = b.reduce((a, c) => a + c.length, 0), o = new Uint8Array(n); let p = 0; for (const c of b) { o.set(c, p); p += c.length; } return dec.decode(o); };
+  const out = []; for (const [k, f] of fs) out.push([k, f.data.slice(0, f.size)]);
+  return { code, stdout: cat(fds.get(1).buf), stderr: cat(fds.get(2).buf), files: out };
+}
+const mods = {};
+function getMod(url) { return mods[url] || (mods[url] = fetch(url).then(r => { if (!r.ok) throw new Error('missing ' + url); return r.arrayBuffer(); }).then(b => WebAssembly.compile(b))); }
+onmessage = async e => {
+  const { id, url, args, files } = e.data;
+  try {
+    const m = await getMod(url);
+    const r = runWasi(m, args, files.map(([k, b]) => [k, new Uint8Array(b)]));
+    const keep = r.files.filter(([k]) => !files.some(([n]) => n === k));
+    postMessage({ id, code: r.code, stdout: r.stdout, stderr: r.stderr, files: keep.map(([k, v]) => [k, v.buffer]) }, keep.map(([k, v]) => v.buffer));
+  } catch (err) { postMessage({ id, error: String(err && err.message || err) }); }
+};
+</script>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const ENGINE = { fx: 'fxenc.wasm', lame: 'lame.wasm', twolame: 'twolame.wasm', blade: 'blade.wasm', helix: 'helix.wasm', shine: 'shine.wasm', dist10: 'dist10.wasm', atrac: 'atracdenc.wasm', fdk: 'fdk.wasm', mpc: 'mpcenc.wasm', chimera: 'chimera.wasm' };
+
+// ---------------- worker plumbing ----------------
+const wasiWorker = new Worker(URL.createObjectURL(new Blob([$('#workerSrc').textContent], { type: 'text/javascript' })));
+const pending = new Map(); let jobId = 0;
+wasiWorker.onmessage = e => { const p = pending.get(e.data.id); pending.delete(e.data.id); if (e.data.error) p.rej(new Error(e.data.error)); else p.res(e.data); };
+function run(tool, args, files) {
+  const url = new URL(ENGINE[tool], location.href).href;
+  const id = ++jobId;
+  const list = [...files].map(([k, v]) => [k, v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)]);
+  return new Promise((res, rej) => { pending.set(id, { res, rej }); wasiWorker.postMessage({ id, url, args: [tool, ...args], files: list }, list.map(x => x[1])); })
+    .then(r => { r.out = new Map(r.files.map(([k, b]) => [k, new Uint8Array(b)])); return r; });
+}
+function lastJSON(s) { const l = s.trim().split('\n').filter(x => x.startsWith('{')); if (!l.length) return null; try { return JSON.parse(l[l.length - 1]); } catch (e) { return null; } }
+const f32bytes = f => new Uint8Array(f.buffer, f.byteOffset, f.byteLength);
+const bytesF32 = b => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.byteLength & ~3)));
+
+// ---------------- ui helpers ----------------
+function busy(t) { $('#busy').classList.toggle('on', !!t); if (t) $('#busyT').textContent = t; }
+let toastT; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
+const fmtRate = r => (r % 1000 ? (r / 1000).toFixed(3).replace(/0+$/, '') : r / 1000) + ' kHz';
+const fmtCh = c => c === 1 ? 'mono' : c === 2 ? 'stereo' : c + ' ch';
+const fmtTime = s => s < 60 ? s.toFixed(2) + ' s' : Math.floor(s / 60) + ':' + (s % 60).toFixed(1).padStart(4, '0');
+const store = { get(k, d) { try { const v = localStorage.getItem('codeclab.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('codeclab.' + k, JSON.stringify(v)); } catch (e) {} } };
+
+function drawWave(cv, data, ch, color) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth * dpr, h = cv.clientHeight * dpr;
+  cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
+  if (!data) return;
+  const frames = data.length / ch, step = frames / w; g.fillStyle = color;
+  for (let x = 0; x < w; x++) {
+    let mn = 1, mx = -1; const a = Math.floor(x * step) * ch, b = Math.min(data.length, Math.floor((x + 1) * step) * ch);
+    for (let i = a; i < b; i++) { const v = data[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+    if (mx < mn) continue;
+    const y1 = (1 - Math.min(1, mx)) * h / 2, y2 = (1 - Math.max(-1, mn)) * h / 2;
+    g.fillRect(x, y1, 1, Math.max(1, y2 - y1));
+  }
+}
+
+// ---------------- source loading (keeps the file's own sample rate) ----------------
+function parseWav(buf) {
+  const d = new DataView(buf); const tag = (o) => String.fromCharCode(d.getUint8(o), d.getUint8(o + 1), d.getUint8(o + 2), d.getUint8(o + 3));
+  if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
+  let p = 12, fmt = null, data = null;
+  while (p + 8 <= d.byteLength) {
+    const id = tag(p), sz = d.getUint32(p + 4, true);
+    if (id === 'fmt ') { let f = d.getUint16(p + 8, true); const ch = d.getUint16(p + 10, true), rate = d.getUint32(p + 12, true), bits = d.getUint16(p + 22, true); if (f === 0xfffe) f = d.getUint16(p + 32, true); fmt = { f, ch, rate, bits }; }
+    else if (id === 'data') data = { off: p + 8, len: Math.min(sz, d.byteLength - p - 8) };
+    p += 8 + sz + (sz & 1);
+  }
+  if (!fmt || !data) return null;
+  const bps = fmt.bits / 8, n = Math.floor(data.len / bps), out = new Float32Array(n);
+  for (let i = 0, o = data.off; i < n; i++, o += bps) {
+    if (fmt.f === 3) out[i] = bps === 4 ? d.getFloat32(o, true) : d.getFloat64(o, true);
+    else if (bps === 1) out[i] = (d.getUint8(o) - 128) / 128;
+    else if (bps === 2) out[i] = d.getInt16(o, true) / 32768;
+    else if (bps === 3) out[i] = ((d.getUint8(o) | d.getUint8(o + 1) << 8 | d.getInt8(o + 2) << 16)) / 8388608;
+    else out[i] = d.getInt32(o, true) / 2147483648;
+  }
+  if (fmt.f !== 1 && fmt.f !== 3) return null;
+  return { rate: fmt.rate, ch: fmt.ch, data: out, bits: fmt.bits, kind: fmt.f === 3 ? 'float' : 'PCM' };
+}
+function parseAiff(buf) {
+  const d = new DataView(buf); const tag = (o) => String.fromCharCode(d.getUint8(o), d.getUint8(o + 1), d.getUint8(o + 2), d.getUint8(o + 3));
+  if (tag(0) !== 'FORM' || (tag(8) !== 'AIFF' && tag(8) !== 'AIFC')) return null;
+  let p = 12, c = null, s = null, comp = 'NONE';
+  while (p + 8 <= d.byteLength) {
+    const id = tag(p), sz = d.getUint32(p + 4);
+    if (id === 'COMM') {
+      const ch = d.getUint16(p + 8), bits = d.getUint16(p + 14);
+      const e = d.getUint16(p + 16) & 0x7fff, hi = d.getUint32(p + 18), lo = d.getUint32(p + 22);
+      const rate = Math.round((hi * 2 ** -31 + lo * 2 ** -63) * 2 ** (e - 16383));
+      if (tag(8) === 'AIFC') comp = tag(p + 26);
+      c = { ch, bits, rate };
+    } else if (id === 'SSND') s = { off: p + 16 + d.getUint32(p + 8), len: sz - 8 };
+    p += 8 + sz + (sz & 1);
+  }
+  if (!c || !s) return null;
+  const le = comp === 'sowt', fl = comp === 'fl32' || comp === 'FL32';
+  if (!['NONE', 'sowt', 'fl32', 'FL32'].includes(comp)) return null;
+  const bps = c.bits / 8, n = Math.floor(s.len / bps), out = new Float32Array(n);
+  for (let i = 0, o = s.off; i < n; i++, o += bps) {
+    if (fl) out[i] = d.getFloat32(o, le);
+    else if (bps === 1) out[i] = d.getInt8(o) / 128;
+    else if (bps === 2) out[i] = d.getInt16(o, le) / 32768;
+    else if (bps === 3) out[i] = le ? (d.getUint8(o) | d.getUint8(o + 1) << 8 | d.getInt8(o + 2) << 16) / 8388608 : (d.getInt8(o) << 16 | d.getUint8(o + 1) << 8 | d.getUint8(o + 2)) / 8388608;
+    else out[i] = d.getInt32(o, le) / 2147483648;
+  }
+  return { rate: c.rate, ch: c.ch, data: out, bits: c.bits, kind: fl ? 'float' : 'PCM' };
+}
+let actx = null;
+function audio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); return actx; }
+async function decodeOther(buf) {
+  const ctx = audio(); const b = await new Promise((res, rej) => ctx.decodeAudioData(buf, res, rej));
+  const ch = Math.min(2, b.numberOfChannels), out = new Float32Array(b.length * ch);
+  for (let c = 0; c < ch; c++) { const s = b.getChannelData(c); for (let i = 0; i < b.length; i++) out[i * ch + c] = s[i]; }
+  return { rate: b.sampleRate, ch, data: out, bits: 32, kind: 'decoded by the system at ' + fmtRate(b.sampleRate) + ' (original rate unknown)' };
+}
+let SRC = null, RES = null, offered = null;
+$('#loadBtn').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  busy('Loading…');
+  try {
+    const buf = await f.arrayBuffer();
+    let s = parseWav(buf) || parseAiff(buf); if (!s) s = await decodeOther(buf.slice(0));
+    if (s.ch > 2) { const fr = s.data.length / s.ch, o = new Float32Array(fr * 2); for (let i = 0; i < fr; i++) { o[i * 2] = s.data[i * s.ch]; o[i * 2 + 1] = s.data[i * s.ch + 1]; } s.data = o; s.ch = 2; s.kind += ' (first two channels)'; }
+    s.name = f.name.replace(/\.[^.]+$/, ''); s.frames = s.data.length / s.ch;
+    SRC = s; RES = null; stopPlay();
+    $('#srcName').textContent = s.name;
+    $('#srcInfo').textContent = `${fmtRate(s.rate)} · ${fmtCh(s.ch)} · ${s.bits}-bit ${s.kind} · ${fmtTime(s.frames / s.rate)}`;
+    drawWave($('#srcWave'), s.data, s.ch, '#ffb23e'); drawWave($('#resWave'), null);
+    $('#resInfo').textContent = ''; $('#resStat').textContent = '';
+    $('#renderBtn').disabled = false; $('#playBtn').disabled = false; $('#exBtn').disabled = true;
+    updateFmt(); renderLanes(); renderBatch();
+  } catch (err) { toast('Could not read ' + f.name); }
+  busy(false);
+};
+
+// ---------------- encoders ----------------
+// control: {k,label,type:'sel'|'num'|'tog', opts:[[v,label]], min,max,step,def, sub, adv:true, show:v=>bool}
+const R_ANY = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000];
+const rateOpts = list => [['src', 'Source rate']].concat(list.map(r => [String(r), fmtRate(r)]));
+const pickRate = (v, S, allowed) => { if (v.rate && v.rate !== 'src') return +v.rate; if (!allowed) return S.rate; let b = allowed[0]; for (const r of allowed) if (Math.abs(r - S.rate) < Math.abs(b - S.rate)) b = r; return b; };
+const chOpts = [['src', 'Source'], ['1', 'Mono'], ['2', 'Stereo']];
+const pickCh = (v, S, allowed) => { let c = v.ch && v.ch !== 'src' ? +v.ch : S.ch; if (allowed && !allowed.includes(c)) c = allowed[0]; return c; };
+
+const LAME_BR = [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+const ENCODERS = [
+  { id: 'lame', group: 'MP3', name: 'LAME 3.100', tool: 'lame', ext: 'mp3', ownChannels: true,
+    desc: 'The standard MP3 encoder. Every switch of the real command-line encoder, including the developer-only psychoacoustic switches (unlocked in this build).',
+    controls: [
+      { k: 'mode', label: 'Bitrate mode', type: 'sel', opts: [['cbr', 'CBR (constant)'], ['abr', 'ABR (average)'], ['vbr', 'VBR (quality)']], def: 'cbr' },
+      { k: 'br', label: 'Bitrate', type: 'sel', opts: LAME_BR.map(b => [String(b), b + ' kbps']), def: '64', show: v => v.mode !== 'vbr' },
+      { k: 'V', label: 'VBR quality (-V)', type: 'num', min: 0, max: 9.999, step: 0.001, def: 4, sub: '0 = best, 9.999 = worst', show: v => v.mode === 'vbr' },
+      { k: 'vbrold', label: 'Old VBR routine', type: 'tog', def: false, show: v => v.mode === 'vbr' },
+      { k: 'bmin', label: 'Min bitrate (-b)', type: 'sel', opts: [['', 'default']].concat(LAME_BR.map(b => [String(b), b + ' kbps'])), def: '', show: v => v.mode !== 'cbr' },
+      { k: 'bmax', label: 'Max bitrate (-B)', type: 'sel', opts: [['', 'default']].concat(LAME_BR.map(b => [String(b), b + ' kbps'])), def: '', show: v => v.mode !== 'cbr' },
+      { k: 'F', label: 'Strict min bitrate (-F)', type: 'tog', def: false, show: v => v.mode !== 'cbr' },
+      { k: 'q', label: 'Algorithm quality (-q)', type: 'num', min: 0, max: 9, step: 1, def: 3, sub: '0 = slowest/best, 9 = fastest/worst' },
+      { k: 'm', label: 'Channel mode (-m)', type: 'sel', opts: [['', 'auto'], ['j', 'joint'], ['s', 'simple stereo'], ['f', 'forced mid/side'], ['d', 'dual mono'], ['m', 'mono'], ['l', 'left only'], ['r', 'right only']], def: '' },
+      { k: 'resample', label: 'Resample (--resample)', type: 'sel', opts: [['', 'auto'], ['8', '8 kHz'], ['11.025', '11.025 kHz'], ['12', '12 kHz'], ['16', '16 kHz'], ['22.05', '22.05 kHz'], ['24', '24 kHz'], ['32', '32 kHz'], ['44.1', '44.1 kHz'], ['48', '48 kHz']], def: '' },
+      { k: 'lpm', label: 'Lowpass', type: 'sel', opts: [['auto', 'auto'], ['off', 'off'], ['set', 'set']], def: 'auto' },
+      { k: 'lp', label: 'Lowpass freq', type: 'num', min: 0.5, max: 24, step: 0.1, def: 11, unit: 'kHz', show: v => v.lpm === 'set' },
+      { k: 'lpw', label: 'Lowpass width', type: 'num', min: 0, max: 10, step: 0.1, def: 0, unit: 'kHz', sub: '0 = default (15% of freq)', show: v => v.lpm === 'set' },
+      { k: 'hpm', label: 'Highpass', type: 'sel', opts: [['off', 'off'], ['set', 'set']], def: 'off' },
+      { k: 'hp', label: 'Highpass freq', type: 'num', min: 0.01, max: 10, step: 0.01, def: 0.1, unit: 'kHz', show: v => v.hpm === 'set' },
+      { k: 'hpw', label: 'Highpass width', type: 'num', min: 0, max: 5, step: 0.01, def: 0, unit: 'kHz', sub: '0 = default', show: v => v.hpm === 'set' },
+      { k: 'gain', label: 'Input gain (--gain)', type: 'num', min: -20, max: 12, step: 0.1, def: 0, unit: 'dB' },
+      { k: 'nores', label: 'No bit reservoir (--nores)', type: 'tog', def: false, adv: true },
+      { k: 'iso', label: 'Strict ISO (--strictly-enforce-ISO)', type: 'tog', def: false, adv: true },
+      { k: 'Y', label: 'Ignore sfb21 noise (-Y)', type: 'tog', def: false, adv: true },
+      { k: 'p', label: 'CRC error protection (-p)', type: 'tog', def: false, adv: true },
+      { k: 'ath', label: 'ATH (hearing threshold)', type: 'sel', opts: [['', 'normal'], ['athonly', 'ATH only (--athonly)'], ['noath', 'no ATH (--noath)'], ['athshort', 'ATH only for short blocks (--athshort)']], def: '', adv: true },
+      { k: 'athlower', label: 'Lower ATH (--athlower)', type: 'num', min: -30, max: 30, step: 0.5, def: 0, unit: 'dB', adv: true },
+      { k: 'athtype', label: 'ATH type (--athtype)', type: 'sel', opts: [['', 'default'], ['0', '0'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], def: '', adv: true },
+      { k: 'athaa', label: 'ATH auto-adjust type (--athaa-type)', type: 'sel', opts: [['', 'default'], ['0', '0 off'], ['1', '1'], ['2', '2'], ['3', '3']], def: '', adv: true },
+      { k: 'athaas', label: 'ATH auto-adjust sensitivity', type: 'num', min: -30, max: 30, step: 0.5, def: 0, unit: 'dB', adv: true },
+      { k: 'blocks', label: 'Block switching', type: 'sel', opts: [['', 'auto (--short)'], ['noshort', 'long blocks only (--noshort)'], ['allshort', 'short blocks only (--allshort)']], def: '', adv: true },
+      { k: 'notemp', label: 'No temporal masking (--notemp)', type: 'tog', def: false, adv: true },
+      { k: 'interch', label: 'Interchannel masking (--interch)', type: 'num', min: 0, max: 1, step: 0.01, def: 0, sub: '0 = off', adv: true },
+      { k: 'nssafejoint', label: 'Safe joint stereo (--nssafejoint)', type: 'tog', def: false, adv: true },
+      { k: 'nsmsfix', label: 'M/S fix (--nsmsfix)', type: 'num', min: 0, max: 4, step: 0.05, def: 0, sub: '0 = off', adv: true },
+      { k: 'nsbass', label: 'Bass masking adjust (--ns-bass)', type: 'num', min: -32, max: 31, step: 1, def: 0, unit: 'dB/4', adv: true },
+      { k: 'nsalto', label: 'Mid masking adjust (--ns-alto)', type: 'num', min: -32, max: 31, step: 1, def: 0, unit: 'dB/4', adv: true },
+      { k: 'nstreble', label: 'Treble masking adjust (--ns-treble)', type: 'num', min: -32, max: 31, step: 1, def: 0, unit: 'dB/4', adv: true },
+      { k: 'nssfb21', label: 'Top band masking (--ns-sfb21)', type: 'num', min: -32, max: 31, step: 1, def: 0, unit: 'dB/4', adv: true },
+      { k: 'substep', label: 'Noise shaping substep (--substep)', type: 'sel', opts: [['', 'default'], ['0', '0'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['7', '7']], def: '', adv: true },
+      { k: 'sfscale', label: 'Scalefactor scale (--sfscale)', type: 'tog', def: false, adv: true },
+      { k: 'X', label: 'Quantization compare (-X)', type: 'sel', opts: [['', 'default'], ['0', '0'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['8', '8'], ['9', '9']], def: '', adv: true },
+      { k: 'Z', label: 'Force short-block calc (-Z)', type: 'tog', def: false, adv: true },
+    ],
+    plan(S, v) { return { rate: S.rate, ch: v.m === 'm' || v.m === 'l' || v.m === 'r' ? 1 : S.ch, note: 'LAME reads the source as-is and does its own resampling/downmix per its settings.' }; },
+    args(v) {
+      const a = ['--silent', '--noreplaygain'];
+      if (v.mode === 'cbr') a.push('--cbr', '-b', v.br);
+      else if (v.mode === 'abr') a.push('--abr', v.br);
+      else { a.push('-V', String(v.V)); if (v.vbrold) a.push('--vbr-old'); }
+      if (v.mode !== 'cbr') { if (v.bmin) a.push('-b', v.bmin); if (v.bmax) a.push('-B', v.bmax); if (v.F) a.push('-F'); }
+      a.push('-q', String(v.q));
+      if (v.m) a.push('-m', v.m);
+      if (v.resample) a.push('--resample', v.resample);
+      if (v.lpm === 'off') a.push('--lowpass', '-1'); else if (v.lpm === 'set') { a.push('--lowpass', String(v.lp)); if (+v.lpw > 0) a.push('--lowpass-width', String(v.lpw)); }
+      if (v.hpm === 'set') { a.push('--highpass', String(v.hp)); if (+v.hpw > 0) a.push('--highpass-width', String(v.hpw)); }
+      if (+v.gain) a.push('--gain', String(v.gain));
+      if (v.nores) a.push('--nores'); if (v.iso) a.push('--strictly-enforce-ISO'); if (v.Y) a.push('-Y'); if (v.p) a.push('-p');
+      if (v.ath) a.push('--' + v.ath);
+      if (+v.athlower) a.push('--athlower', String(v.athlower));
+      if (v.athtype !== '') a.push('--athtype', v.athtype);
+      if (v.athaa !== '') a.push('--athaa-type', v.athaa);
+      if (+v.athaas) a.push('--athaa-sensitivity', String(v.athaas));
+      if (v.blocks) a.push('--' + v.blocks);
+      if (v.notemp) a.push('--notemp');
+      if (+v.interch) a.push('--interch', String(v.interch));
+      if (v.nssafejoint) a.push('--nssafejoint');
+      if (+v.nsmsfix) a.push('--nsmsfix', String(v.nsmsfix));
+      if (+v.nsbass) a.push('--ns-bass', String(v.nsbass));
+      if (+v.nsalto) a.push('--ns-alto', String(v.nsalto));
+      if (+v.nstreble) a.push('--ns-treble', String(v.nstreble));
+      if (+v.nssfb21) a.push('--ns-sfb21', String(v.nssfb21));
+      if (v.substep !== '') a.push('--substep', v.substep);
+      if (v.sfscale) a.push('--sfscale');
+      if (v.X !== '') a.push('-X', v.X);
+      if (v.Z) a.push('-Z');
+      return a;
+    },
+    // per-frame capable: CBR bitrate, lowpass, highpass (patched LAME: --automation)
+    frameKey: (k, v) => (k === 'br' && v.mode === 'cbr') || k === 'lp' || k === 'hp',
+    frameLen: rate => rate >= 32000 ? 1152 : 576,
+    async encode(S, v, input, sched) {
+      const wav = makeWav(input.data, input.ch, input.rate, 32, false);
+      const files = new Map([['in.wav', wav]]); const extra = [];
+      if (v.__notag) extra.push('-t');
+      if (sched) {
+        const rate = Math.round(parseFloat(v.resample) * 1000) || input.rate, N = this.frameLen(rate);
+        const n = Math.ceil(input.frames * rate / input.rate / N) + 8, lines = ['n ' + n];
+        const tf = f => sched.t0 + (f * N + N / 2 - 576) / rate;
+        const col = (key, fn) => { const L = sched.lanes.find(x => x.d.key === key); if (!L) return; const a = []; for (let f = 0; f < n; f++) a.push(fn(laneVal(L.L, L.d, Math.max(0, tf(f))))); lines.push(key + ' ' + a.join(' ')); };
+        col('br', x => lameValidBr(+x, rate));
+        col('lp', x => (x * 1000).toFixed(1));
+        col('hp', x => (x * 1000).toFixed(1));
+        if (+v.lpw > 0) lines.push('lpw ' + v.lpw * 1000); if (+v.hpw > 0) lines.push('hpw ' + v.hpw * 1000);
+        files.set('auto.txt', new TextEncoder().encode(lines.join('\n') + '\n')); extra.push('--automation', 'auto.txt');
+      }
+      const r = await run('lame', [...this.args(v), ...extra, 'in.wav', 'out.mp3'], files);
+      const mp3 = r.out.get('out.mp3'); if (r.code || !mp3 || !mp3.length) throw new Error(cleanErr(r.stderr) || 'LAME failed');
+      // with the LAME tag: gapless decode through the demuxer; without it: frame-by-frame parse
+      const d = v.__notag ? await run('fx', ['-p', 'mp3float', 'out.mp3', 'dec.f32'], new Map([['out.mp3', mp3]])) : await run('fx', ['-d', 'out.mp3', 'dec.f32'], new Map([['out.mp3', mp3]]));
+      const j = lastJSON(d.stdout); if (!j || !j.ok) throw new Error('decode failed ' + (j && j.error || ''));
+      return { file: mp3, ext: 'mp3', dec: bytesF32(d.out.get('dec.f32')), rate: j.dec_rate, ch: j.dec_ch };
+    } },
+
+  { id: 'twolame', group: 'MPEG Layer II (MP2)', name: 'TwoLAME', tool: 'twolame', ext: 'mp2',
+    desc: 'TwoLAME, the open Layer II encoder (descended from the ISO reference code). Every setting in its library API.',
+    rates: [16000, 22050, 24000, 32000, 44100, 48000],
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts([16000, 22050, 24000, 32000, 44100, 48000]), def: 'src', sub: '16–24 kHz = MPEG-2 LSF, 32–48 kHz = MPEG-1' },
+      { k: 'mode', label: 'Channel mode', type: 'sel', opts: [['auto', 'auto'], ['stereo', 'stereo'], ['joint', 'joint stereo'], ['dual', 'dual channel'], ['mono', 'mono']], def: 'auto' },
+      { k: 'bitrate', label: 'Bitrate', type: 'sel', opts: [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256, 320, 384].map(b => [String(b), b + ' kbps']), def: '128', sub: 'Allowed values depend on the rate; invalid combinations are reported.' },
+      { k: 'psymodel', label: 'Psychoacoustic model', type: 'sel', opts: [['-1', '-1 (none, flat)'], ['0', '0'], ['1', '1 (ISO 1)'], ['2', '2 (ISO 2)'], ['3', '3 (default)'], ['4', '4']], def: '3' },
+      { k: 'vbr', label: 'VBR', type: 'tog', def: false },
+      { k: 'vbrlevel', label: 'VBR level', type: 'num', min: -10, max: 10, step: 0.1, def: 5, show: v => v.vbr },
+      { k: 'vbrmax', label: 'VBR max bitrate', type: 'sel', opts: [['0', 'default']].concat([64, 96, 128, 160, 192, 224, 256, 320, 384].map(b => [String(b), b + ' kbps'])), def: '0', show: v => v.vbr },
+      { k: 'ath', label: 'ATH level', type: 'num', min: -50, max: 50, step: 0.5, def: 0, unit: 'dB' },
+      { k: 'quick', label: 'Quick mode', type: 'tog', def: false, sub: 'Recalculate the psychoacoustic model only every N frames' },
+      { k: 'quickcount', label: 'Quick count', type: 'num', min: 1, max: 64, step: 1, def: 10, show: v => v.quick },
+      { k: 'scale', label: 'Input scale', type: 'num', min: 0, max: 4, step: 0.01, def: 1 },
+      { k: 'padding', label: 'Padding', type: 'tog', def: false, adv: true },
+      { k: 'energy', label: 'Energy levels', type: 'tog', def: false, adv: true },
+      { k: 'crc', label: 'CRC error protection', type: 'tog', def: false, adv: true },
+      { k: 'emphasis', label: 'Emphasis flag', type: 'sel', opts: [['none', 'none'], ['5015', '50/15 µs'], ['ccitt', 'CCITT J.17']], def: 'none', adv: true },
+      { k: 'dab', label: 'DAB extensions', type: 'tog', def: false, adv: true },
+    ],
+    plan(S, v) { const rate = pickRate(v, S, this.rates); const ch = v.mode === 'mono' ? 1 : S.ch; return { rate, ch, note: rate !== S.rate ? 'Resampled to ' + fmtRate(rate) + ' before encoding (TwoLAME has no resampler).' : '' }; },
+    frameKey: (k, v) => (k === 'bitrate' && !v.vbr) || k === 'psymodel' || (k === 'vbrlevel' && v.vbr) || (k === 'quickcount' && v.quick) || k === 'scale',
+    async encode(S, v, input, sched) {
+      const a = ['in.f32', String(input.rate), String(input.ch), 'out.mp2', 'bitrate=' + v.bitrate, 'psymodel=' + v.psymodel, 'ath=' + v.ath, 'scale=' + v.scale];
+      if (v.mode !== 'auto') a.push('mode=' + v.mode);
+      if (v.vbr) { a.push('vbr=1', 'vbrlevel=' + v.vbrlevel); if (+v.vbrmax) a.push('vbrmax=' + v.vbrmax); }
+      if (v.quick) a.push('quick=1', 'quickcount=' + v.quickcount);
+      a.push('padding=' + (v.padding ? 1 : 0), 'energy=' + (v.energy ? 1 : 0), 'crc=' + (v.crc ? 1 : 0), 'emphasis=' + v.emphasis, 'dab=' + (v.dab ? 1 : 0));
+      const files = new Map([['in.f32', f32bytes(input.data)]]);
+      if (sched) {
+        const n = Math.ceil(input.frames / 1152) + 2, lines = ['n ' + n];
+        const mono = v.mode === 'mono' || input.ch === 1, lsf = input.rate < 32000;
+        const valid = lsf ? [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160] : mono ? [32, 48, 56, 64, 80, 96, 112, 128, 160, 192] : [64, 96, 112, 128, 160, 192, 224, 256, 320, 384];
+        const snap = x => valid.reduce((b, y) => Math.abs(y - x) < Math.abs(b - x) ? y : b, valid[0]);
+        for (const L of sched.lanes) { const vals = []; for (let f = 0; f < n; f++) { const x = +laneVal(L.L, L.d, sched.t0 + (f + 0.5) * 1152 / input.rate); vals.push(L.d.key === 'bitrate' ? snap(x) : x); } lines.push(L.d.key + ' ' + vals.join(' ')); }
+        files.set('auto.txt', new TextEncoder().encode(lines.join('\n') + '\n')); a.push('auto=auto.txt');
+      }
+      const r = await run('twolame', a, files);
+      const j = lastJSON(r.stdout); if (!j || !j.ok) throw new Error((j && j.error) || cleanErr(r.stderr) || 'TwoLAME failed');
+      const mp2 = r.out.get('out.mp2');
+      const d = await run('fx', ['-p', 'mp2float', 'out.mp2', 'dec.f32'], new Map([['out.mp2', mp2]]));
+      const k = lastJSON(d.stdout); if (!k || !k.ok) throw new Error('decode failed');
+      return { file: mp2, ext: 'mp2', dec: bytesF32(d.out.get('dec.f32')), rate: k.dec_rate, ch: k.dec_ch };
+    } },
+];
+
+// FFmpeg-engine encoders share one runner
+function fxEnc(o) { return Object.assign({ tool: 'fx', ffArgs: () => [] }, o, {
+  plan(S, v) {
+    const rate = o.fixedRate || pickRate(v, S, o.rates);
+    const ch = o.fixedCh || pickCh(v, S, o.chans);
+    const n = [];
+    if (rate !== S.rate) n.push('resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(rate));
+    if (ch < S.ch) n.push('downmixed to mono as (L+R)/2');
+    if (ch > S.ch) n.push('mono copied to both channels');
+    return { rate, ch, note: n.length ? 'Before encoding: ' + n.join(', ') + '.' : '' };
+  },
+  async encode(S, v, input, sched) {
+    const p = this.plan(S, v);
+    const extra = (o.ffArgs ? o.ffArgs(v, p) : []).filter(Boolean);
+    const outName = 'out.' + (o.extFor ? o.extFor(v) : o.ext);
+    const a = ['in.f32', String(input.rate), String(input.ch), o.ffName(v), outName, 'dec.f32', 'ar=' + p.rate, 'ac=' + p.ch, ...extra];
+    const files = new Map([['in.f32', f32bytes(input.data)]]);
+    if (sched && o.frameLen) { // per-frame bitrate schedule (encoders that read bit_rate every frame)
+      const N = o.frameLen, n = Math.ceil(input.frames * p.rate / input.rate / N) + 4, L = sched.lanes.find(x => x.d.key === 'b');
+      if (L) { const vals = []; for (let f = 0; f < n; f++) vals.push(Math.round(+laneVal(L.L, L.d, sched.t0 + (f + 0.5) * N / p.rate))); files.set('auto.txt', new TextEncoder().encode('n ' + n + '\nb ' + vals.join(' ') + '\n')); a.push('auto=auto.txt'); }
+    }
+    const r = await run('fx', a, files);
+    const j = lastJSON(r.stdout); if (!j || !j.ok) throw new Error((j && j.error) || cleanErr(r.stderr) || 'encode failed');
+    if (j.unused && j.unused.trim()) console.warn('unused options', j.unused);
+    return { file: r.out.get(outName), ext: outName.split('.').pop(), dec: bytesF32(r.out.get('dec.f32')), rate: j.dec_rate, ch: j.dec_ch, kbps: j.bytes * 8 / (input.frames / input.rate) / 1000, rep: j };
+  } }); }
+
+ENCODERS.push(
+  fxEnc({ id: 'ffmp2', group: 'MPEG Layer II (MP2)', name: 'FFmpeg MP2', ext: 'mp2', ffName: v => v.fixed ? 'mp2fixed' : 'mp2',
+    desc: 'FFmpeg\'s own Layer II encoder (a separate implementation from TwoLAME, with its own simpler bit allocation).',
+    rates: [16000, 22050, 24000, 32000, 44100, 48000], chans: [1, 2],
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts([16000, 22050, 24000, 32000, 44100, 48000]), def: 'src' },
+      { k: 'ch', label: 'Channels', type: 'sel', opts: chOpts, def: 'src' },
+      { k: 'b', label: 'Bitrate', type: 'sel', opts: [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256, 320, 384].map(b => [String(b), b + ' kbps']), def: '128' },
+      { k: 'fixed', label: 'Fixed-point encoder (mp2fixed)', type: 'tog', def: false },
+    ], ffArgs: v => ['b=' + v.b * 1000] }),
+  fxEnc({ id: 'wma', group: 'WMA', name: 'WMA (FFmpeg encoder)', ext: 'wma', ffName: v => v.ver,
+    desc: 'Writes real Windows Media Audio files (ASF), using FFmpeg\'s WMA encoder rather than Microsoft\'s.',
+    rates: R_ANY, chans: [1, 2],
+    controls: [
+      { k: 'ver', label: 'Version', type: 'sel', opts: [['wmav1', 'WMA v1 (1999)'], ['wmav2', 'WMA v2 (WMA 7/8)']], def: 'wmav2' },
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts(R_ANY), def: 'src' },
+      { k: 'ch', label: 'Channels', type: 'sel', opts: chOpts, def: 'src' },
+      { k: 'b', label: 'Bitrate', type: 'num', min: 8, max: 320, step: 1, def: 48, unit: 'kbps', sub: 'Too low or too high for the rate is reported as an error.' },
+    ], ffArgs: v => ['b=' + v.b * 1000] }),
+  fxEnc({ id: 'ra144', group: 'RealAudio', name: 'RealAudio 1.0 (14.4)', ext: 'ra', ffName: () => 'real_144', fixedRate: 8000, fixedCh: 1,
+    desc: 'RealAudio 1.0 from 1995, built for 14.4k modems: 8 kHz mono at a fixed 8 kbps. Written as a real .ra file.',
+    controls: [] }),
+  fxEnc({ id: 'ac3', group: 'Dolby AC-3', name: 'AC-3 (Dolby Digital)', ext: 'ac3', ffName: v => v.fixed ? 'ac3_fixed' : 'ac3',
+    desc: 'Dolby Digital, the DVD audio format, via FFmpeg\'s AC-3 encoder.',
+    rates: [32000, 44100, 48000], chans: [1, 2],
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts([32000, 44100, 48000]), def: 'src' },
+      { k: 'ch', label: 'Channels', type: 'sel', opts: chOpts, def: 'src' },
+      { k: 'b', label: 'Bitrate', type: 'sel', opts: [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 576, 640].map(b => [String(b), b + ' kbps']), def: '96' },
+      { k: 'cutoff', label: 'Bandwidth cutoff', type: 'num', min: 0, max: 24000, step: 100, def: 0, unit: 'Hz', sub: '0 = automatic from bitrate' },
+      { k: 'stereo_rematrixing', label: 'Stereo rematrixing', type: 'tog', def: true },
+      { k: 'channel_coupling', label: 'Channel coupling', type: 'sel', opts: [['-1', 'auto'], ['0', 'off'], ['1', 'on']], def: '-1' },
+      { k: 'cpl_start_band', label: 'Coupling start band', type: 'sel', opts: [['-1', 'auto']].concat([...Array(15)].map((x, i) => [String(i + 1), String(i + 1)])), def: '-1' },
+      { k: 'fixed', label: 'Fixed-point encoder (ac3_fixed)', type: 'tog', def: false },
+      { k: 'dialnorm', label: 'Dialogue level (metadata)', type: 'num', min: -31, max: -1, step: 1, def: -31, unit: 'dB', adv: true },
+      { k: 'room_type', label: 'Room type (metadata)', type: 'sel', opts: [['-1', 'not indicated'], ['1', 'large'], ['2', 'small']], def: '-1', adv: true },
+      { k: 'mixing_level', label: 'Mixing level (metadata)', type: 'num', min: -1, max: 111, step: 1, def: -1, adv: true },
+      { k: 'dsur_mode', label: 'Dolby Surround mode (metadata)', type: 'sel', opts: [['-1', 'not indicated'], ['1', 'on'], ['2', 'off']], def: '-1', adv: true },
+      { k: 'dmix_mode', label: 'Preferred downmix (metadata)', type: 'sel', opts: [['-1', 'not indicated'], ['1', 'Lt/Rt'], ['2', 'Lo/Ro'], ['3', 'Pro Logic II']], def: '-1', adv: true },
+      { k: 'ad_conv_type', label: 'A/D converter type (metadata)', type: 'sel', opts: [['-1', 'not indicated'], ['0', 'standard'], ['1', 'HDCD']], def: '-1', adv: true },
+      { k: 'copyright', label: 'Copyright bit', type: 'sel', opts: [['-1', 'default'], ['0', 'off'], ['1', 'on']], def: '-1', adv: true },
+      { k: 'original', label: 'Original bit', type: 'sel', opts: [['-1', 'default'], ['0', 'off'], ['1', 'on']], def: '-1', adv: true },
+    ], ffArgs: v => ['b=' + v.b * 1000, +v.cutoff ? 'cutoff=' + v.cutoff : '', 'stereo_rematrixing=' + (v.stereo_rematrixing ? 1 : 0), 'channel_coupling=' + v.channel_coupling, 'cpl_start_band=' + v.cpl_start_band, 'dialnorm=' + v.dialnorm, 'room_type=' + v.room_type, 'mixing_level=' + v.mixing_level, 'dsur_mode=' + v.dsur_mode, 'dmix_mode=' + v.dmix_mode, 'ad_conv_type=' + v.ad_conv_type, 'copyright=' + v.copyright, 'original=' + v.original] }),
+  fxEnc({ id: 'nelly', group: 'Flash era', name: 'Nellymoser Asao', ext: 'flv', ffName: () => 'nellymoser', fixedCh: 1,
+    desc: 'The codec behind Flash microphone audio and early web voice chat. Written in an FLV file, the way Flash stored it.',
+    rates: [8000, 11025, 16000, 22050, 44100],
+    controls: [{ k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts([8000, 11025, 16000, 22050, 44100]), def: '22050' }] }),
+  fxEnc({ id: 'gsm', group: 'Phone & speech', name: 'GSM 06.10', ext: 'gsm', ffName: v => v.variant, fixedRate: 8000, fixedCh: 1,
+    extFor: v => v.variant === 'libgsm_ms' ? 'wav' : 'gsm',
+    desc: '2G mobile phone audio (full rate, 13 kbps) via libgsm, the reference implementation.',
+    controls: [{ k: 'variant', label: 'Packing', type: 'sel', opts: [['libgsm', 'GSM 06.10 (raw .gsm)'], ['libgsm_ms', 'Microsoft GSM (WAV49, in .wav)']], def: 'libgsm', sub: 'Same codec; the Microsoft variant packs frames differently, as used in Windows/voicemail WAV files.' }] }),
+  fxEnc({ id: 'amr', group: 'Phone & speech', name: 'AMR-NB', ext: 'amr', ffName: () => 'libopencore_amrnb', fixedRate: 8000, fixedCh: 1,
+    frameLen: 160, frameKey: k => k === 'b',
+    desc: 'Adaptive Multi-Rate narrowband: 3G phone call audio, also the voice-memo format of early camera phones. Via opencore-amr.',
+    controls: [
+      { k: 'b', label: 'Mode', type: 'sel', opts: [[4750, '4.75 kbps'], [5150, '5.15 kbps'], [5900, '5.9 kbps'], [6700, '6.7 kbps'], [7400, '7.4 kbps'], [7950, '7.95 kbps'], [10200, '10.2 kbps'], [12200, '12.2 kbps']].map(([a, b]) => [String(a), b]), def: '4750' },
+      { k: 'dtx', label: 'DTX (comfort noise)', type: 'tog', def: false },
+    ], ffArgs: v => ['b=' + v.b, 'dtx=' + (v.dtx ? 1 : 0)] }),
+  fxEnc({ id: 'speex', group: 'Phone & speech', name: 'Speex', ext: 'ogg', ffName: () => 'libspeex', fixedCh: 1,
+    desc: 'Xiph\'s open speech codec (VoIP, games, Xbox Live era). Via libspeex.',
+    rates: [8000, 16000, 32000],
+    controls: [
+      { k: 'rate', label: 'Band', type: 'sel', opts: [['8000', 'narrowband 8 kHz'], ['16000', 'wideband 16 kHz'], ['32000', 'ultra-wideband 32 kHz']], def: '16000' },
+      { k: 'rc', label: 'Rate control', type: 'sel', opts: [['cbr', 'CBR quality'], ['vbr', 'VBR quality'], ['abr', 'ABR bitrate']], def: 'cbr' },
+      { k: 'q', label: 'Quality', type: 'num', min: 0, max: 10, step: 1, def: 4, show: v => v.rc !== 'abr' },
+      { k: 'b', label: 'ABR bitrate', type: 'num', min: 2, max: 44, step: 0.1, def: 8, unit: 'kbps', show: v => v.rc === 'abr' },
+      { k: 'complexity', label: 'Complexity', type: 'num', min: 0, max: 10, step: 1, def: 3 },
+      { k: 'fpp', label: 'Frames per packet', type: 'num', min: 1, max: 8, step: 1, def: 1 },
+      { k: 'vad', label: 'Voice activity detection', type: 'tog', def: false },
+      { k: 'dtx', label: 'DTX', type: 'tog', def: false },
+    ], ffArgs: v => {
+      const a = ['compression_level=' + v.complexity, 'frames_per_packet=' + v.fpp, 'vad=' + (v.vad ? 1 : 0), 'dtx=' + (v.dtx ? 1 : 0)];
+      if (v.rc === 'cbr') a.push('cbr_quality=' + v.q);
+      else if (v.rc === 'vbr') a.push('flags=+qscale', 'global_quality=' + Math.round(v.q * 118));
+      else a.push('abr=1', 'b=' + Math.round(v.b * 1000));
+      return a; } }),
+  fxEnc({ id: 'codec2', group: 'Phone & speech', name: 'Codec 2', ext: 'c2', ffName: () => 'libcodec2', fixedRate: 8000, fixedCh: 1,
+    desc: 'Open low-bitrate speech codec for amateur radio, down to 700 bits per second. Extremely robotic.',
+    controls: [{ k: 'mode', label: 'Mode', type: 'sel', opts: ['3200', '2400', '1600', '1400', '1300', '1200', '700C'].map(m => [m, m + ' bps']), def: '1300' }],
+    ffArgs: v => ['mode=' + v.mode] }),
+  fxEnc({ id: 'ilbc', group: 'Phone & speech', name: 'iLBC', ext: 'lbc', ffName: () => 'libilbc', fixedRate: 8000, fixedCh: 1,
+    desc: 'Internet Low Bitrate Codec from early Skype/VoIP and WebRTC. Via the libilbc (WebRTC) implementation.',
+    controls: [{ k: 'mode', label: 'Frame length', type: 'sel', opts: [['20', '20 ms (15.2 kbps)'], ['30', '30 ms (13.33 kbps)']], def: '30' }],
+    ffArgs: v => ['mode=' + v.mode] }),
+  fxEnc({ id: 'g711', group: 'Phone & speech', name: 'G.711 (landline)', ext: 'wav', ffName: v => v.law, fixedRate: 8000, fixedCh: 1,
+    desc: 'Digital landline telephone audio: 8 kHz, 8-bit logarithmic companding.',
+    controls: [{ k: 'law', label: 'Companding', type: 'sel', opts: [['pcm_mulaw', 'µ-law (North America/Japan)'], ['pcm_alaw', 'A-law (Europe/rest of world)']], def: 'pcm_mulaw' }] }),
+  fxEnc({ id: 'g726', group: 'Phone & speech', name: 'G.726 ADPCM', ext: 'g726', ffName: () => 'g726', fixedRate: 8000, fixedCh: 1,
+    desc: 'ADPCM telephone codec used in DECT cordless phones and answering machines.',
+    controls: [{ k: 'b', label: 'Bitrate', type: 'sel', opts: [['16000', '16 kbps (2-bit)'], ['24000', '24 kbps (3-bit)'], ['32000', '32 kbps (4-bit)'], ['40000', '40 kbps (5-bit)']], def: '16000' }],
+    ffArgs: v => ['b=' + v.b, 'fmt=g726'] }),
+  fxEnc({ id: 'ima', group: 'Game audio ADPCM', name: 'IMA ADPCM', ext: 'wav', ffName: () => 'adpcm_ima_wav',
+    desc: '4-bit IMA ADPCM, the PC/Mac game and multimedia CD-ROM standard of the \'90s.',
+    rates: R_ANY, chans: [1, 2],
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts(R_ANY), def: 'src' },
+      { k: 'ch', label: 'Channels', type: 'sel', opts: chOpts, def: 'src' },
+      { k: 'block_size', label: 'Block size', type: 'sel', opts: [256, 512, 1024, 2048, 4096, 8192].map(b => [String(b), b + ' bytes']), def: '1024' },
+    ], ffArgs: v => ['block_size=' + v.block_size] }),
+  fxEnc({ id: 'adx', group: 'Game audio ADPCM', name: 'CRI ADX', ext: 'adx', ffName: () => 'adpcm_adx',
+    desc: 'Sega Dreamcast / PS2-era game audio ADPCM by CRI Middleware.',
+    rates: R_ANY, chans: [1, 2],
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts(R_ANY), def: 'src' },
+      { k: 'ch', label: 'Channels', type: 'sel', opts: chOpts, def: 'src' },
+    ] }),
+  fxEnc({ id: 'sbc', group: 'Bluetooth', name: 'SBC', ext: 'sbc', ffName: () => 'sbc', chans: [1, 2],
+    desc: 'The basic Bluetooth A2DP codec every wireless headphone has to support.',
+    rates: [16000, 32000, 44100, 48000],
+    controls: [
+      { k: 'msbc', label: 'mSBC (wideband speech)', type: 'tog', def: false, sub: 'Bluetooth HD voice: forces 16 kHz mono' },
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts([16000, 32000, 44100, 48000]), def: 'src', show: v => !v.msbc },
+      { k: 'ch', label: 'Channels', type: 'sel', opts: chOpts, def: 'src', show: v => !v.msbc },
+      { k: 'b', label: 'Bitrate', type: 'num', min: 32, max: 512, step: 1, def: 229, unit: 'kbps', show: v => !v.msbc },
+      { k: 'sbc_delay', label: 'Max algorithmic delay', type: 'num', min: 1, max: 13, step: 0.1, def: 13, unit: 'ms', sub: 'Lower = fewer blocks/subbands', show: v => !v.msbc },
+    ], ffArgs: (v) => v.msbc ? ['msbc=1'] : ['b=' + v.b * 1000, 'sbc_delay=' + (v.sbc_delay / 1000)] }),
+  fxEnc({ id: 'aptx', group: 'Bluetooth', name: 'aptX', ext: 'aptx', ffName: v => v.hd ? 'aptx_hd' : 'aptx', fixedCh: 2,
+    extFor: v => v.hd ? 'aptxhd' : 'aptx',
+    desc: 'Qualcomm/CSR aptX Bluetooth codec (fixed 4:1 ADPCM in subbands).',
+    rates: [8000, 16000, 24000, 32000, 44100, 48000],
+    controls: [
+      { k: 'hd', label: 'aptX HD (24-bit variant)', type: 'tog', def: false },
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts([8000, 16000, 24000, 32000, 44100, 48000]), def: 'src' },
+    ] }),
+);
+// mSBC forces 16 kHz mono
+{ const s = ENCODERS.find(e => e.id === 'sbc'); const base = s.plan; s.plan = function (S, v) { if (v.msbc) { const p = base.call(this, S, Object.assign({}, v, { rate: '16000', ch: '1' })); return p; } return base.call(this, S, v); }; }
+
+// ---- helpers for command-line encoders ----
+function makeAiff16(data, ch, rate) {
+  const n = data.length, buf = new ArrayBuffer(54 + n * 2), d = new DataView(buf); const w = (o, s) => { for (let i = 0; i < 4; i++) d.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'FORM'); d.setUint32(4, 46 + n * 2); w(8, 'AIFF'); w(12, 'COMM'); d.setUint32(16, 18); d.setUint16(20, ch); d.setUint32(22, n / ch); d.setUint16(26, 16);
+  let e = Math.floor(Math.log2(rate)), m = rate / 2 ** e; d.setUint16(28, e + 16383); const hi = Math.floor(m * 2 ** 31); d.setUint32(30, hi); d.setUint32(34, Math.round((m * 2 ** 31 - hi) * 2 ** 32));
+  w(38, 'SSND'); d.setUint32(42, 8 + n * 2); d.setUint32(46, 0); d.setUint32(50, 0);
+  for (let i = 0, o = 54; i < n; i++, o += 2) { const v = Math.round(data[i] * 32767 + (Math.random() - Math.random())); d.setInt16(o, Math.max(-32768, Math.min(32767, v))); }
+  return new Uint8Array(buf);
+}
+// ---- emulated PC (DOSBox compiled to WebAssembly, from the js-dos "emulators" package) ----
+const assetCache = new Map();
+function asset(name) { if (!assetCache.has(name)) assetCache.set(name, fetch(name).then(r => { if (!r.ok) throw new Error('missing ' + name); return r.arrayBuffer(); }).then(b => new Uint8Array(b))); return assetCache.get(name); }
+let dosLib = null;
+function loadDos() {
+  // evaluated in its own function scope: the bundle's top-level names would clash with the app's
+  return dosLib || (dosLib = asset('emulators.js').then(b => { new Function(new TextDecoder().decode(b))(); const em = globalThis.emulators; em.pathPrefix = new URL('./', location.href).href; return em; }).catch(e => { dosLib = null; throw e; }));
+}
+let dosQueue = Promise.resolve();
+// files: Map of DOS names -> bytes; cmds: lines run at C:\ ; returns Map of the requested output files
+function runDos(files, cmds, outs, prog, secs) { const job = dosQueue.then(() => runDosNow(files, cmds, outs, prog, secs)); dosQueue = job.catch(() => {}); return job; }
+async function runDosNow(files, cmds, outs, prog, secs) {
+  const em = await loadDos();
+  const conf = { dosboxConf: '[sdl]\nautolock=false\n[dosbox]\nmemsize=64\n[cpu]\ncore=auto\ncputype=pentium\ncycles=max\n[mixer]\nnosound=true\n[speaker]\npcspeaker=false\n[autoexec]\nmount c .\nc:\n' + cmds.join('\n') + '\necho done>DONE.TXT\n', jsdosConf: { version: '8' } };
+  const init = [conf]; for (const [path, contents] of files) init.push({ path, contents: contents.slice() }); // copies: the emulator takes ownership of what it is given
+  const ci = await em.dosboxWorker(init, {});
+  const t0 = performance.now(), limit = 60000 + secs * 60000;
+  try {
+    for (;;) {
+      await new Promise(r => setTimeout(r, 700));
+      // the file listing can fail while the emulated program has a file open; skip that poll and try again
+      let tree = null; try { tree = await Promise.race([ci.fsTree(), new Promise(r => setTimeout(() => r(null), 3000))]); } catch (e) {}
+      if (!tree) { if (performance.now() - t0 > limit) throw new Error('the emulated encoder did not finish'); continue; }
+      const names = new Map(tree.nodes.map(n => [n.name.toUpperCase(), n.size]));
+      if (prog) { const o = names.get(outs[0]); prog('emulated PC: ' + Math.round((performance.now() - t0) / 1000) + ' s' + (o ? ' · ' + Math.round(o / 1024) + ' KB written' : '')); }
+      if (names.has('DONE.TXT')) break;
+      if (performance.now() - t0 > limit) throw new Error('the emulated encoder did not finish');
+    }
+    const out = new Map(); for (const n of outs) { try { out.set(n, await ci.fsReadFile(n)); } catch (e) {} }
+    return out;
+  } finally { try { await ci.exit(); } catch (e) {} }
+}
+// 32-bit Windows console encoders: HX DOS Extender (built from source) runs them inside the emulated DOS PC.
+// USER32/WINMM/ADVAPI32/SHELL32 are tiny stand-ins: the encoders only call them for message boxes, the registry and sound output.
+const HX_FILES = [['HDPMI32.EXE', 'hdpmi32.exe'], ['DPMILD32.EXE', 'dpmild32.exe'], ['DKRNL32.DLL', 'dkrnl32.dll'], ['DUSER32.DLL', 'duser32.dll'], ['WINMM.DLL', 'winmm.dll'], ['DADVAPI.DLL', 'dadvapi.dll'], ['SHELL32.DLL', 'shell32.dll']];
+async function runWin(exe, args, input, outs, prog, secs, extra = [], env = []) {
+  const files = new Map(); for (const [d, a] of HX_FILES.concat(extra)) files.set(d, await asset(a));
+  files.set('ENC.EXE', await asset(exe)); files.set('IN.WAV', input);
+  // arguments go through the CMDLINE variable: DOS command lines stop at 126 characters (HX is patched to prefer it)
+  const r = await runDos(files, ['hdpmi32 -r > nul', ...env.map(e => 'set ' + e), 'set CMDLINE=enc.exe ' + args, 'dpmild32 enc.exe > log.txt', 'set CMDLINE='], [...outs, 'LOG.TXT'], prog, secs);
+  r.log = r.has('LOG.TXT') ? new TextDecoder().decode(r.get('LOG.TXT')).replace(/DPMI loader v[\d.]+\s*Copyright[^\n]*\n/, '').replace(/\r/g, '').trim() : '';
+  return r;
+}
+const winFail = (r, name) => { const t = r.log.split('\n').filter(l => l.trim()).slice(-3).join(' · '); return new Error(t ? name + ' said: ' + t.slice(0, 300) : name + ' produced no file'); };
+
+async function decodeWith(how, name, bytes) {
+  const d = how[0] === '-p' ? await run('fx', ['-p', how[1], name, 'dec.f32'], new Map([[name, bytes]])) : await run('fx', ['-d', name, 'dec.f32'], new Map([[name, bytes]]));
+  const j = lastJSON(d.stdout); if (!j || !j.ok || !j.dec_frames) throw new Error('could not decode the ' + name.split('.').pop() + ' file' + (j && j.error ? ': ' + j.error : ''));
+  return { dec: bytesF32(d.out.get('dec.f32')), rate: j.dec_rate, ch: j.dec_ch };
+}
+let dist10Tables = null;
+async function getDist10Tables() {
+  if (dist10Tables) return dist10Tables;
+  const b = new Uint8Array(await (await fetch('dist10-tables.zip')).arrayBuffer()), d = new DataView(b.buffer), out = new Map(); let p = 0;
+  while (d.getUint32(p, true) === 0x04034b50) { const sz = d.getUint32(p + 18, true), nl = d.getUint16(p + 26, true), el = d.getUint16(p + 28, true); const name = new TextDecoder().decode(b.subarray(p + 30, p + 30 + nl)); out.set(name, b.slice(p + 30 + nl + el, p + 30 + nl + el + sz)); p += 30 + nl + el + sz; }
+  return dist10Tables = out;
+}
+const MPEG_RATES = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000];
+const nearestRate = (r, list) => list.reduce((b, x) => Math.abs(x - r) < Math.abs(b - r) ? x : b, list[0]);
+function cliEnc(o) { return Object.assign({ ownChannels: true, needsRate: true }, o, {
+  plan(S, v) {
+    const rate = o.fixedRate || (v.rate && v.rate !== 'src' ? +v.rate : (o.rates ? nearestRate(S.rate, o.rates) : S.rate));
+    const ch = o.chFor ? o.chFor(v, S) : S.ch, n = [];
+    if (rate !== S.rate) n.push('resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(rate) + ' (this encoder has no resampler of its own)');
+    if (o.chNote) { const t = o.chNote(v, S); if (t) n.push(t); }
+    return { rate, ch, note: n.length ? 'Before encoding: ' + n.join('; ') + '.' : '' };
+  } }); }
+const rateCtl = list => ({ k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts(list), def: 'src', sub: 'Source rate is used when the encoder supports it, otherwise the nearest rate it does.' });
+
+// ---------------- Chimera: Codec Lab's own codec ----------------
+const CHIM_RATES = [5512, 7350, 8000, 11025, 16000, 22050, 32000, 37800, 44100, 48000, 96000];
+// same geometry rules as the encoder: hybrid needs an even number of lines per band, small blocks use fewer bands
+function chimGeometry(body, M, G) {
+  M = Math.min(512, Math.max(4, Math.round(M))); G = Math.min(16384, Math.max(16, Math.round(G)));
+  if (body === '1') { const m = Math.max(1, Math.min(M, Math.floor(G / 2))), l = Math.max(2, Math.round(G / m / 2) * 2); return { M: m, L: l, G: m * l }; }
+  const m = Math.min(M, G), l = Math.max(1, Math.round(G / m)); return { M: m, L: l, G: m * l };
+}
+ENCODERS.push({ id: 'chimera', group: 'Chimera', name: 'Chimera (pass 1: core codec)', ext: 'chim', tool: 'chimera', ownChannels: true, needsRate: true,
+  desc: 'Codec Lab\'s own codec, written from scratch: MP2 and MP3 bloodlines spliced together. Pass 1 is the working core: the polyphase filterbank with 4 to 512 bands, the hybrid polyphase + MDCT body, block switching (including "wrong"), three window shapes, VBR with bitrate caps and a bit reservoir (with debt), and the standard quantiser tools. Quality and the bitrate caps can change every frame.',
+  frameKey: k => k === 'quality' || k === 'minkbps' || k === 'maxkbps',
+  controls: [
+    { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts(CHIM_RATES), def: 'src', sub: 'Any rate arrives in pass 3; for now the source or a preset.' },
+    { k: 'body', label: 'Body', type: 'sel', opts: [['1', 'Hybrid (polyphase + MDCT, MP3 line)'], ['0', 'Polyphase (stripes, MP2 line)']], def: '1' },
+    { k: 'bands', label: 'Polyphase bands', type: 'num', min: 4, max: 512, step: 1, def: 32, sub: '32 is the classic. Small blocks use fewer bands automatically.' },
+    { k: 'block', label: 'Block size', type: 'num', min: 16, max: 16384, step: 1, def: 1152, unit: 'samples', sub: 'Rounded to fit the band count.' },
+    { k: 'switch', label: 'Block switching', type: 'sel', opts: [['0', 'Proper'], ['1', 'None (Blade)'], ['2', 'Wrong (one frame late)']], def: '0', show: v => v.body === '1' },
+    { k: 'window', label: 'Window', type: 'sel', opts: [['0', 'Sine'], ['1', 'KBD'], ['2', 'Rectangular']], def: '0', show: v => v.body === '1' },
+    { k: 'quality', label: 'VBR quality', type: 'num', min: 0, max: 10, step: 0.1, def: 5, sub: '0 rough … 10 fine' },
+    { k: 'minkbps', label: 'Minimum bitrate', type: 'num', min: 0, max: 1500, step: 1, def: 0, unit: 'kbps', sub: 'Frames are padded up to it' },
+    { k: 'maxkbps', label: 'Maximum bitrate', type: 'num', min: 1, max: 1500, step: 1, def: 256, unit: 'kbps', sub: 'Set min = max for CBR-like behaviour' },
+    { k: 'reservoir', label: 'Bit reservoir', type: 'num', min: 0, max: 1000, step: 1, def: 8, unit: 'kbit' },
+    { k: 'debt', label: 'Reservoir debt', type: 'tog', def: false, sub: 'Borrow bits, then starve to repay' },
+    { k: 'athoff', label: 'Hearing threshold offset', type: 'num', min: -60, max: 60, step: 0.5, def: 0, unit: 'dB', sub: 'Lower keeps more lows and highs' },
+    { k: 'bandwidth', label: 'Bandwidth wall', type: 'num', min: 0, max: 96000, step: 100, def: 0, unit: 'Hz', sub: '0 = none' },
+    { k: 'qcurve', label: 'Quantiser curve', type: 'sel', opts: [['0', 'Power 0.75 (MP3)'], ['1', 'Uniform (MP2)'], ['2', 'Logarithmic']], def: '0', adv: true },
+    { k: 'rounding', label: 'Rounding', type: 'sel', opts: [['0', 'Nearest'], ['1', 'Toward zero'], ['2', 'Away from zero']], def: '0', adv: true },
+    { k: 'deadzone', label: 'Dead zone', type: 'num', min: 0, max: 4, step: 0.05, def: 0, sub: 'Detail below it snaps to silence', adv: true },
+    { k: 'noisefill', label: 'Noise fill', type: 'tog', def: false, sub: 'Zeroed bands become shaped noise', adv: true },
+    { k: 'deadtop', label: 'Dead top band', type: 'tog', def: false, sub: 'Top band gets no scalefactor (MP3 sfb21)', adv: true },
+  ],
+  plan(S, v) {
+    const rate = v.rate && v.rate !== 'src' ? +v.rate : S.rate, gm = chimGeometry(v.body, v.bands, v.block), n = [];
+    if (rate !== S.rate) n.push('resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(rate));
+    if (gm.M !== Math.round(v.bands) || gm.G !== Math.round(v.block)) n.push(`geometry used: ${gm.M} bands × ${gm.L} = ${gm.G}-sample blocks`);
+    return { rate, ch: S.ch, note: n.length ? 'Before encoding: ' + n.join('; ') + '.' : '' };
+  },
+  async encode(S, v, input, sched) {
+    const p = { body: v.body, bands: v.bands, block: v.block, switch: v.switch, window: v.window, quality: v.quality, minkbps: v.minkbps, maxkbps: v.maxkbps,
+      reservoir: v.reservoir, debt: v.debt ? 1 : 0, athoff: v.athoff, bandwidth: v.bandwidth, qcurve: v.qcurve, rounding: v.rounding, deadzone: v.deadzone,
+      noisefill: v.noisefill ? 1 : 0, deadtop: v.deadtop ? 1 : 0 };
+    const lines = Object.entries(p).map(([k, x]) => k + ' ' + (+x));
+    if (sched) {
+      const gm = chimGeometry(String(v.body), v.bands, v.block), nfr = Math.ceil((input.frames + 16 * gm.M + 2 * gm.G) / gm.G) + 1;
+      for (const L of sched.lanes) { const vals = []; for (let f = 0; f < nfr; f++) vals.push(+laneVal(L.L, L.d, sched.t0 + (f + 0.5) * gm.G / input.rate)); lines.push('f.' + L.d.key + ' ' + vals.join(' ')); }
+    }
+    const files = new Map([['in.f32', f32bytes(input.data)], ['p.txt', new TextEncoder().encode(lines.join('\n') + '\n')]]);
+    const r = await run('chimera', ['enc', 'in.f32', String(input.rate), String(input.ch), 'out.chim', 'p.txt'], files);
+    const j = lastJSON(r.stdout); const f = r.out.get('out.chim');
+    if (!j || !j.ok || !f) throw new Error((j && j.error) || 'Chimera encoder failed');
+    const d = await run('chimera', ['dec', 'out.chim', 'dec.f32'], new Map([['out.chim', f]]));
+    const jd = lastJSON(d.stdout); if (!jd || !jd.ok) throw new Error('Chimera decoder failed');
+    return { file: f, ext: 'chim', dec: bytesF32(d.out.get('dec.f32')), rate: jd.dec_rate, ch: jd.dec_ch };
+  } });
+
+ENCODERS.push(
+  cliEnc({ id: 'blade', group: 'MP3', name: 'BladeEnc 0.94.2 (2001)', tool: 'blade', ext: 'mp3', rates: [32000, 44100, 48000],
+    desc: 'Tord Jansson\'s BladeEnc, the open encoder that grew out of the ISO dist10 reference code. Known for its dull, smeared sound below 128 kbps. Its streams are slightly off-spec (decoders report minor overreads); that is how Blade wrote them.',
+    chFor: v => v.chmode === 'stereo' ? 2 : 1,
+    controls: [
+      rateCtl([32000, 44100, 48000]),
+      { k: 'br', label: 'Bitrate', type: 'sel', opts: [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320].map(b => [String(b), b + ' kbps']), def: '128' },
+      { k: 'chmode', label: 'Channels', type: 'sel', opts: [['stereo', 'stereo'], ['mono', 'mono (-mono, L+R)'], ['left', 'left only (-leftmono)'], ['right', 'right only (-rightmono)']], def: 'stereo' },
+      { k: 'swap', label: 'Swap L/R (-swap)', type: 'tog', def: false, adv: true },
+      { k: 'crc', label: 'CRC (-crc)', type: 'tog', def: false, adv: true },
+      { k: 'priv', label: 'Private flag (-private)', type: 'tog', def: false, adv: true },
+      { k: 'copyr', label: 'Copyright flag (-copyright)', type: 'tog', def: false, adv: true },
+      { k: 'copy', label: 'Clear original flag (-copy)', type: 'tog', def: false, adv: true },
+    ],
+    async encode(S, v, input) {
+      const a = ['-quiet', '-quit', '-nocfg', '-br', v.br];
+      if (v.chmode === 'mono') a.push('-mono'); else if (v.chmode === 'left') a.push('-leftmono'); else if (v.chmode === 'right') a.push('-rightmono');
+      if (v.swap) a.push('-swap'); if (v.crc) a.push('-crc'); if (v.priv) a.push('-private'); if (v.copyr) a.push('-copyright'); if (v.copy) a.push('-copy');
+      const r = await run('blade', [...a, 'in.wav', 'out.mp3'], new Map([['in.wav', makeWav(input.data, input.ch, input.rate, 16, false)]]));
+      const f = r.out.get('out.mp3'); if (!f || !f.length) throw new Error(cleanErr(r.stdout + r.stderr) || 'BladeEnc failed');
+      return Object.assign({ file: f, ext: 'mp3' }, await decodeWith(['-p', 'mp3float'], 'out.mp3', f));
+    } }),
+  cliEnc({ id: 'helix', group: 'MP3', name: 'Helix 5.1.1 (2005)', tool: 'helix', ext: 'mp3', rates: MPEG_RATES,
+    desc: 'RealNetworks\' Helix encoder: the Xing encoder\'s code after six more years inside RealPlayer, released as open source in 2005. This is the original 5.1.1 release.',
+    chFor: v => v.M === '3' ? 1 : 2,
+    controls: [
+      rateCtl(MPEG_RATES),
+      { k: 'rc', label: 'Rate control', type: 'sel', opts: [['cbr', 'CBR (-B per channel)'], ['vbr', 'VBR (-V scale)']], def: 'cbr' },
+      { k: 'B', label: 'Bitrate per channel', type: 'sel', opts: [8, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160].map(b => [String(b), b + ' kbps']), def: '64', sub: 'Stereo doubles it. Too low for the output rate is refused; use Output rate to go lower.', show: v => v.rc === 'cbr' },
+      { k: 'V', label: 'VBR scale (-V)', type: 'num', min: 0, max: 150, step: 1, def: 50, show: v => v.rc === 'vbr' },
+      { k: 'M', label: 'Mode (-M)', type: 'sel', opts: [['', 'auto'], ['0', 'stereo'], ['1', 'joint stereo'], ['2', 'dual'], ['3', 'mono']], def: '' },
+      { k: 'A', label: 'Output rate (-A)', type: 'sel', opts: [['0', 'track input'], ['1', 'MPEG-1 rate'], ['2', 'MPEG-2 rate (half)']].concat(MPEG_RATES.map(r => [String(r), fmtRate(r)])), def: '0' },
+      { k: 'HF', label: 'High frequencies (-HF)', type: 'sel', opts: [['0', 'off (16 kHz limit)'], ['1', 'mode-1 granules'], ['2', 'all granules']], def: '0', sub: 'Needs -B96 or -V80 and up' },
+      { k: 'F', label: 'Frequency limit (-F)', type: 'num', min: 0, max: 24000, step: 100, def: 0, unit: 'Hz', sub: '0 = none' },
+      { k: 'N', label: 'Independent stereo subbands (-N)', type: 'num', min: -1, max: 32, step: 1, def: -1, sub: '-1 = encoder chooses', adv: true },
+      { k: 'S', label: 'Input filter (-S)', type: 'sel', opts: [['-1', 'encoder chooses'], ['0', 'none'], ['1', 'DC blocking']], def: '-1', adv: true },
+      { k: 'Q', label: 'Quick (-Q)', type: 'sel', opts: [['-1', 'encoder chooses'], ['0', 'base'], ['1', 'fast']], def: '-1', adv: true },
+      { k: 'SBT', label: 'Short block threshold (-SBT)', type: 'num', min: 0, max: 5000, step: 10, def: 700, adv: true },
+      { k: 'TX', label: 'Test option (-TX)', type: 'sel', opts: [['', 'default (6)'], ['6', '6'], ['8', '8']], def: '', adv: true },
+      { k: 'X', label: 'Xing header (-X)', type: 'sel', opts: [['', 'none'], ['1', 'Xing header'], ['2', 'Xing header + TOC']], def: '', adv: true },
+      { k: 'C', label: 'Copyright bit (-C)', type: 'tog', def: false, adv: true },
+      { k: 'O', label: 'Original bit (-O)', type: 'tog', def: true, adv: true },
+    ],
+    async encode(S, v, input) {
+      const a = ['in.wav', 'out.mp3', '-D', '-U0'];
+      if (v.rc === 'cbr') a.push('-B' + v.B); else a.push('-V' + v.V);
+      if (v.M !== '') a.push('-M' + v.M); a.push('-A' + v.A); if (+v.HF) a.push('-HF' + v.HF); if (+v.F) a.push('-F' + v.F);
+      if (+v.N >= 0) a.push('-N' + v.N); a.push('-S' + v.S, '-Q' + v.Q, '-SBT' + v.SBT); if (v.TX) a.push('-TX' + v.TX); if (v.X) a.push('-X' + v.X);
+      a.push('-C' + (v.C ? 1 : 0), '-O' + (v.O ? 1 : 0));
+      const r = await run('helix', a, new Map([['in.wav', makeWav(input.data, input.ch, input.rate, 16, false)]]));
+      const f = r.out.get('out.mp3'); if (!f || !f.length) throw new Error(/INIT FAIL/.test(r.stderr) ? 'Helix refused this bitrate/rate combination (ENCODER INIT FAIL)' : cleanErr(r.stderr) || 'Helix failed');
+      return Object.assign({ file: f, ext: 'mp3' }, await decodeWith(['-p', 'mp3float'], 'out.mp3', f));
+    } }),
+  cliEnc({ id: 'shine', group: 'MP3', name: 'Shine 3.1.1', tool: 'shine', ext: 'mp3', rates: MPEG_RATES, ownChannels: false,
+    desc: 'Fixed-point MP3 encoder written for cheap hardware with no FPU. No psychoacoustic model at all, so it spends bits blindly. This is the classic 3.1.1 release, before the 2026 rewrite added a psy model.',
+    chFor: (v, S) => v.chmode === 'mono' ? 1 : S.ch, chNote: (v, S) => v.chmode === 'mono' && S.ch === 2 ? 'downmixed to mono as (L+R)/2' : '',
+    controls: [
+      rateCtl(MPEG_RATES),
+      { k: 'b', label: 'Bitrate', type: 'sel', opts: [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256, 320].map(b => [String(b), b + ' kbps']), def: '64', sub: 'Allowed values depend on the rate; invalid ones are reported.' },
+      { k: 'chmode', label: 'Channel mode', type: 'sel', opts: [['stereo', 'stereo'], ['joint', 'joint stereo (-j)'], ['dual', 'dual channel (-d)'], ['mono', 'mono (-m)']], def: 'stereo' },
+      { k: 'c', label: 'Copyright flag (-c)', type: 'tog', def: false, adv: true },
+    ],
+    async encode(S, v, input) {
+      const a = ['-q', '-b', v.b]; if (v.chmode === 'mono') a.push('-m'); else if (v.chmode === 'joint') a.push('-j'); else if (v.chmode === 'dual') a.push('-d'); if (v.c) a.push('-c');
+      const r = await run('shine', [...a, 'in.wav', 'out.mp3'], new Map([['in.wav', makeWav(input.data, input.ch, input.rate, 16, false)]]));
+      const f = r.out.get('out.mp3'); if (!f || !f.length) throw new Error(cleanErr(r.stdout + r.stderr) || 'Shine refused this bitrate/rate combination');
+      return Object.assign({ file: f, ext: 'mp3' }, await decodeWith(['-p', 'mp3float'], 'out.mp3', f));
+    } }),
+  cliEnc({ id: 'dist10', group: 'MPEG reference', name: 'ISO dist10 (1997)', tool: 'dist10', ext: 'mp3', rates: [16000, 22050, 24000, 32000, 44100, 48000], ownChannels: false,
+    extFor: v => 'mp' + v.l,
+    desc: 'The official ISO MPEG audio reference encoder (dist10, January 1997), the code every early encoder was built from. Layers I, II and III, psychoacoustic models 1 and 2. It never got joint stereo for Layer III.',
+    chFor: (v, S) => v.m === 'm' ? 1 : 2, chNote: (v, S) => v.m === 'm' && S.ch === 2 ? 'downmixed to mono as (L+R)/2' : v.m !== 'm' && S.ch === 1 ? 'mono copied to both channels' : '',
+    controls: [
+      { k: 'l', label: 'Layer', type: 'sel', opts: [['1', 'Layer I'], ['2', 'Layer II'], ['3', 'Layer III (MP3)']], def: '3' },
+      rateCtl([16000, 22050, 24000, 32000, 44100, 48000]),
+      { k: 'b', label: 'Bitrate', type: 'sel', opts: [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256, 288, 320, 352, 384, 416, 448].map(b => [String(b), b + ' kbps']), def: '128', sub: 'Valid values depend on layer and rate; invalid ones are reported.' },
+      { k: 'm', label: 'Mode (-m)', type: 'sel', opts: [['s', 'stereo'], ['j', 'joint stereo (Layers I/II only)'], ['d', 'dual channel'], ['m', 'mono']], def: 's' },
+      { k: 'p', label: 'Psychoacoustic model (-p)', type: 'sel', opts: [['1', 'model 1'], ['2', 'model 2']], def: '2' },
+      { k: 'd', label: 'Emphasis flag (-d)', type: 'sel', opts: [['n', 'none'], ['5', '50/15 µs'], ['c', 'CCITT J.17']], def: 'n', adv: true },
+      { k: 'e', label: 'CRC (-e)', type: 'tog', def: false, adv: true },
+      { k: 'c', label: 'Copyright flag (-c)', type: 'tog', def: false, adv: true },
+      { k: 'o', label: 'Original flag (-o)', type: 'tog', def: false, adv: true },
+    ],
+    async encode(S, v, input) {
+      if (v.l === '3' && v.m === 'j') throw new Error('dist10 never implemented joint stereo for Layer III — pick stereo, dual or mono');
+      const ext = 'mp' + v.l, a = ['-l', v.l, '-m', v.m, '-p', v.p, '-s', String(input.rate / 1000), '-b', v.b, '-d', v.d];
+      if (v.e) a.push('-e'); if (v.c) a.push('-c'); if (v.o) a.push('-o');
+      const files = new Map([['in.aif', makeAiff16(input.data, input.ch, input.rate)], ...await getDist10Tables()]);
+      const r = await run('dist10', [...a, 'in.aif', 'out.' + ext], files);
+      const f = r.out.get('out.' + ext); if (!f || !f.length) throw new Error((r.stdout.match(/(not available|Sorry|illegal|invalid|not .*allowed)[^\n]*/i) || [])[0] || 'dist10 refused this layer/bitrate/rate combination');
+      return Object.assign({ file: f, ext }, await decodeWith(['-p', ['', 'mp1float', 'mp2float', 'mp3float'][+v.l]], 'out.' + ext, f));
+    } }),
+  cliEnc({ id: 'atrac', group: 'Sony ATRAC', name: 'ATRAC (atracdenc)', tool: 'atrac', ext: 'aea', fixedRate: 44100, ownChannels: false,
+    extFor: v => v.codec === 'atrac1' ? 'aea' : 'oma',
+    desc: 'Open-source ATRAC encoders (a recreation, not Sony\'s own): ATRAC1 is MiniDisc SP, ATRAC3 is MiniDisc LP2/LP4 and NetMD, ATRAC3plus is Hi-MD/PSP era. Always 44.1 kHz.',
+    chFor: (v, S) => v.codec === 'atrac3' ? 2 : S.ch, chNote: (v, S) => v.codec === 'atrac3' && S.ch === 1 ? 'mono copied to both channels (ATRAC3 is stereo)' : '',
+    controls: [
+      { k: 'codec', label: 'Format', type: 'sel', opts: [['atrac1', 'ATRAC1 (MiniDisc SP, 292 kbps)'], ['atrac3', 'ATRAC3 (MiniDisc LP2/LP4)'], ['atrac3plus', 'ATRAC3plus']], def: 'atrac1' },
+      { k: 'lp', label: 'ATRAC3 mode', type: 'sel', opts: [['lp2', 'LP2 (132 kbps)'], ['lp4', 'LP4 (66 kbps, joint stereo)']], def: 'lp2', show: v => v.codec === 'atrac3' },
+      { k: 'bfu', label: 'Fixed number of bands (--bfuidxconst)', type: 'num', min: 0, max: 32, step: 1, def: 0, sub: '0 = automatic. ATRAC1: 1–8, ATRAC3: 1–32', show: v => v.codec !== 'atrac3plus' },
+      { k: 'notrans', label: 'No transient detection (--notransient)', type: 'tog', def: false, show: v => v.codec === 'atrac1' },
+      { k: 'mask', label: 'Forced short-window bands (mask)', type: 'num', min: 0, max: 7, step: 1, def: 0, sub: 'bit 1 low, 2 mid, 4 high band', show: v => v.codec === 'atrac1' && v.notrans },
+      { k: 'notonal', label: 'No tonal components (--notonal)', type: 'tog', def: false, show: v => v.codec === 'atrac3' },
+      { k: 'nogain', label: 'No gain control (--nogaincontrol)', type: 'tog', def: false, show: v => v.codec === 'atrac3' },
+    ],
+    async encode(S, v, input) {
+      const codec = v.codec === 'atrac3' && v.lp === 'lp4' ? 'atrac3_lp4' : v.codec, ext = v.codec === 'atrac1' ? 'aea' : 'oma', a = ['-e', codec, '-i', 'in.wav', '-o', 'out.' + ext];
+      if (+v.bfu && v.codec !== 'atrac3plus') a.push('--bfuidxconst', String(v.bfu));
+      if (v.codec === 'atrac1' && v.notrans) a.push('--notransient=' + v.mask);
+      if (v.codec === 'atrac3') { if (v.notonal) a.push('--notonal'); if (v.nogain) a.push('--nogaincontrol'); }
+      const r = await run('atrac', a, new Map([['in.wav', makeWav(input.data, input.ch, input.rate, 32, true)]]));
+      const f = r.out.get('out.' + ext); if (r.code || !f || !f.length) throw new Error(cleanErr(r.stderr) || 'atracdenc failed');
+      return Object.assign({ file: f, ext }, await decodeWith(['-d'], 'out.' + ext, f));
+    } }),
+  cliEnc({ id: 'fdk', group: 'AAC', name: 'FDK-AAC (HE-AAC etc.)', tool: 'fdk', ext: 'aac', rates: [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000], ownChannels: false,
+    extFor: v => v.aot === '23' || v.aot === '39' ? 'latm' : 'aac',
+    desc: 'Fraunhofer\'s FDK AAC encoder (the one in Android). HE-AAC adds spectral band replication (a synthesized top end), HE-AACv2 adds parametric stereo. Decoded by FDK\'s own decoder.',
+    frameKey: (k, v) => k === 'br' && v.vbr === '0',
+    chFor: (v, S) => v.aot === '29' ? 2 : (v.ch === '1' ? 1 : v.ch === '2' ? 2 : S.ch), chNote: (v, S) => v.aot === '29' && S.ch === 1 ? 'mono copied to both channels (HE-AACv2 needs stereo)' : (v.ch === '1' && S.ch === 2 ? 'downmixed to mono as (L+R)/2' : ''),
+    controls: [
+      { k: 'aot', label: 'Profile', type: 'sel', opts: [['2', 'AAC-LC'], ['5', 'HE-AAC (SBR)'], ['29', 'HE-AACv2 (SBR + PS)'], ['23', 'AAC-LD (low delay)'], ['39', 'AAC-ELD (enhanced low delay)']], def: '5' },
+      rateCtl([8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000]),
+      { k: 'ch', label: 'Channels', type: 'sel', opts: chOpts, def: 'src' },
+      { k: 'vbr', label: 'Rate control', type: 'sel', opts: [['0', 'CBR'], ['1', 'VBR 1 (lowest)'], ['2', 'VBR 2'], ['3', 'VBR 3'], ['4', 'VBR 4'], ['5', 'VBR 5 (highest)']], def: '0' },
+      { k: 'br', label: 'Bitrate', type: 'num', min: 6, max: 320, step: 1, def: 32, unit: 'kbps', show: v => v.vbr === '0' },
+      { k: 'ab', label: 'Afterburner (quality search)', type: 'tog', def: true },
+      { k: 'sbr', label: 'SBR (ELD only)', type: 'sel', opts: [['-1', 'auto'], ['0', 'off'], ['1', 'on']], def: '-1', show: v => v.aot === '39' },
+      { k: 'bw', label: 'Bandwidth', type: 'num', min: 0, max: 20000, step: 100, def: 0, unit: 'Hz', sub: '0 = automatic', adv: true },
+      { k: 'gran', label: 'Frame length', type: 'sel', opts: [['0', 'default'], ['120', '120'], ['128', '128'], ['240', '240'], ['256', '256'], ['480', '480'], ['512', '512'], ['1024', '1024']], def: '0', adv: true },
+      { k: 'sbrratio', label: 'SBR ratio', type: 'sel', opts: [['0', 'auto'], ['1', 'downsampled SBR'], ['2', 'dual-rate SBR']], def: '0', adv: true },
+      { k: 'peak', label: 'Peak bitrate', type: 'num', min: 0, max: 320, step: 1, def: 0, unit: 'kbps', sub: '0 = none', adv: true },
+      { k: 'sig', label: 'SBR/PS signaling', type: 'sel', opts: [['-1', 'default'], ['0', 'implicit'], ['1', 'explicit backward compatible'], ['2', 'explicit hierarchical']], def: '-1', adv: true },
+    ],
+    async encode(S, v, input, sched) {
+      const ext = v.aot === '23' || v.aot === '39' ? 'latm' : 'aac';
+      const a = ['in.f32', String(input.rate), String(input.ch), 'out.' + ext, 'aot=' + v.aot, 'vbr=' + v.vbr, 'bitrate=' + Math.round(v.br * 1000), 'afterburner=' + (v.ab ? 1 : 0), 'dec=dec.f32'];
+      if (v.aot === '39') a.push('sbr=' + v.sbr); if (+v.bw) a.push('bandwidth=' + v.bw); if (+v.gran) a.push('granule=' + v.gran); if (+v.sbrratio) a.push('sbrratio=' + v.sbrratio);
+      if (+v.peak) a.push('peak=' + Math.round(v.peak * 1000)); if (v.sig !== '-1') a.push('signaling=' + v.sig);
+      const files = new Map([['in.f32', f32bytes(input.data)]]);
+      if (sched) { const L = sched.lanes.find(x => x.d.key === 'br'); if (L) { const N = v.aot === '5' || v.aot === '29' ? 2048 : v.aot === '23' || v.aot === '39' ? 512 : 1024, n = Math.ceil(input.frames / N) + 4, vals = []; for (let f = 0; f < n; f++) vals.push(Math.round(laneVal(L.L, L.d, sched.t0 + (f + 0.5) * N / input.rate) * 1000)); files.set('auto.txt', new TextEncoder().encode('n ' + n + '\nbitrate ' + vals.join(' ') + '\n')); a.push('auto=auto.txt'); } }
+      const r = await run('fdk', a, files);
+      const j = lastJSON(r.stdout); if (!j || !j.ok) throw new Error((j && j.error) || 'FDK-AAC failed');
+      return { file: r.out.get('out.' + ext), ext, dec: bytesF32(r.out.get('dec.f32')), rate: j.dec_rate, ch: j.dec_ch };
+    } }),
+  cliEnc({ id: 'mpc', group: 'Musepack', name: 'Musepack SV8 (mpcenc 1.30)', tool: 'mpc', ext: 'mpc', rates: [32000, 44100, 48000],
+    desc: 'Musepack (formerly MPEGplus): Layer II-derived, built for transparency at ~180 kbps. Every expert switch of mpcenc is here; the low quality settings get strange.',
+    controls: [
+      rateCtl([32000, 44100, 48000]),
+      { k: 'q', label: 'Quality', type: 'num', min: 0, max: 10, step: 0.01, def: 5, sub: '0 ≈ 20 kbps … 10 ≈ 350 kbps' },
+      { k: 'nmt', label: 'NMT (noise masking tone)', type: 'num', min: -30, max: 60, step: 0.5, def: 6.5, unit: 'dB', adv: true },
+      { k: 'tmn', label: 'TMN (tone masking noise)', type: 'num', min: -30, max: 60, step: 0.5, def: 18, unit: 'dB', adv: true },
+      { k: 'pns', label: 'PNS (perceptual noise sub.)', type: 'num', min: 0, max: 20, step: 0.05, def: 0, unit: 'dB', adv: true },
+      { k: 'bw', label: 'Max bandwidth (--bw)', type: 'num', min: 0, max: 24000, step: 100, def: 0, unit: 'Hz', sub: '0 = by quality', adv: true },
+      { k: 'minSMR', label: 'Minimum SMR', type: 'num', min: -20, max: 40, step: 0.5, def: 1, unit: 'dB', adv: true },
+      { k: 'ltqx', label: 'Threshold in quiet (--ltq x)', type: 'sel', opts: [['', 'default (5)'], ['0', '0 ISO'], ['1', '1 Buschmann'], ['2', '2 Filburt'], ['3', '3 Klemm'], ['4', '4 Buschmann-Klemm'], ['5', '5 min(Klemm, Buschmann)']], def: '', adv: true },
+      { k: 'ltqyy', label: 'HF roll-off (--ltq yy)', type: 'num', min: 0, max: 99, step: 1, def: 50, sub: '00 = +30 dB … 99 = −30 dB at 20 kHz', show: v => v.ltqx !== '', adv: true },
+      { k: 'ltq_gain', label: 'Threshold gain (--ltq_gain)', type: 'num', min: -40, max: 40, step: 0.5, def: 0, unit: 'dB', adv: true },
+      { k: 'ltq_max', label: 'Threshold max (--ltq_max)', type: 'num', min: 0, max: 120, step: 1, def: 76, unit: 'dB', adv: true },
+      { k: 'ltq_var', label: 'Adaptive threshold (--ltq_var)', type: 'num', min: 0, max: 10, step: 0.1, def: 1, sub: '0 = off', adv: true },
+      { k: 'tmpMask', label: 'Postmasking (--tmpMask)', type: 'tog', def: true, adv: true },
+      { k: 'ms', label: 'Mid/side (--ms)', type: 'sel', opts: [['0', '0 off'], ['1', '1 reduced'], ['2', '2 on'], ['3', '3 decoupled'], ['10', '10 enhanced 1.5/3 dB'], ['11', '11 (default) 2/6 dB'], ['12', '12 2.5/9 dB'], ['13', '13 3/12 dB'], ['15', '15 3/∞ dB']], def: '11', adv: true },
+      { k: 'ans', label: 'Adaptive noise shaping (--ans)', type: 'sel', opts: [['0', 'off'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6 (default)']], def: '6', adv: true },
+      { k: 'cvd', label: 'Clear voice detection (--cvd)', type: 'sel', opts: [['0', 'off'], ['1', 'on'], ['2', 'dual (default)']], def: '2', adv: true },
+      { k: 'shortthr', label: 'Short FFT threshold', type: 'num', min: 0, max: 50, step: 0.5, def: 5, adv: true },
+      { k: 'transdet', label: 'Transient slew rate', type: 'num', min: 0, max: 1000, step: 5, def: 100, adv: true },
+      { k: 'minval', label: 'MinVal method', type: 'sel', opts: [['', 'default'], ['1', '1 Buschmann'], ['2', '2 Klemm'], ['3', '3 Klemm']], def: '', adv: true },
+      { k: 'frames', label: 'Frames per packet (4^x)', type: 'num', min: 0, max: 7, step: 1, def: 3, adv: true },
+    ],
+    async encode(S, v, input) {
+      const a = ['--silent', '--overwrite', '--quality', String(v.q), '--nmt', String(v.nmt), '--tmn', String(v.tmn), '--pns', String(v.pns), '--minSMR', String(v.minSMR),
+        '--ltq_gain', String(v.ltq_gain), '--ltq_max', String(v.ltq_max), '--ltq_var', String(v.ltq_var), '--tmpMask', v.tmpMask ? '1' : '0', '--ms', v.ms, '--ans', v.ans, '--cvd', v.cvd,
+        '--shortthr', String(v.shortthr), '--transdet', String(v.transdet), '--num_frames', String(v.frames)];
+      if (+v.bw) a.push('--bw', String(v.bw)); if (v.ltqx !== '') a.push('--ltq', v.ltqx + String(v.ltqyy).padStart(2, '0')); if (v.minval) a.push('--minval', v.minval);
+      const r = await run('mpc', [...a, 'in.wav', 'out.mpc'], new Map([['in.wav', makeWav(input.data, input.ch, input.rate, 24, false)]]));
+      const f = r.out.get('out.mpc'); if (!f || !f.length) throw new Error(cleanErr(r.stdout + r.stderr) || 'mpcenc failed');
+      return Object.assign({ file: f, ext: 'mpc' }, await decodeWith(['-d'], 'out.mpc', f));
+    } }),
+  { id: 'l3enc', group: 'MP3 · originals (emulated)', name: 'Fraunhofer l3enc 2.61 (1996, DOS)', ext: 'mp3', emulated: true, ownChannels: false, needsRate: true,
+    desc: 'The real Fraunhofer-IIS l3enc 2.61, the encoder that made the first MP3s, running unmodified inside an emulated DOS PC (DOSBox). It is the unregistered shareware copy, so it only offers its three shareware modes; input is fed at 44.1 kHz and the encoder downsamples itself. Emulation is slow: several seconds of waiting per second of audio, plus a short delay measurement the first time each mode is used. Automation of its settings works in chunks.',
+    controls: [
+      { k: 'mode', label: 'Mode', type: 'sel', opts: [['112', '112 kbps stereo · 44.1 kHz'], ['56', '56 kbps stereo · 22.05 kHz'], ['16', '16 kbps mono · 11.025 kHz (MPEG 2.5)']], def: '112', sub: 'The only modes the unregistered encoder allows.' },
+      { k: 'hq', label: 'High quality (-hq)', type: 'tog', def: false, sub: 'Slower search; takes noticeably longer under emulation.' },
+      { k: 'crc', label: 'CRC (-crc)', type: 'tog', def: false, adv: true },
+    ],
+    plan(S, v) { const n = []; if (S.rate !== 44100) n.push('resampled ' + fmtRate(S.rate) + ' → 44.1 kHz (l3enc only accepts 44.1 kHz input)'); if (S.ch === 1) n.push('mono copied to both channels'); if (v.mode === '16') n.push('l3enc downmixes to mono itself (-dm, (L+R)/2)'); const rate = v.mode === '112' ? 44100 : v.mode === '56' ? 22050 : 11025; return { rate: 44100, outRate: rate, ch: 2, note: n.length ? 'Before encoding: ' + n.join('; ') + '.' : '' }; },
+    async encode(S, v, input, sched, prog) {
+      const a = ['-br', String(+v.mode * 1000)]; if (v.mode === '16') a.push('-dm'); if (v.hq) a.push('-hq'); if (v.crc) a.push('-crc');
+      const files = new Map([['L3ENC.EXE', await asset('l3enc.exe')], ['GO32.EXE', await asset('go32.exe')], ['N.TXT', new TextEncoder().encode('n\r\n')], ['IN.WAV', makeWav(input.data, input.ch, input.rate, 16, false)]]);
+      const r = await runDos(files, ['l3enc in.wav out.mp3 ' + a.join(' ') + ' < n.txt'], ['OUT.MP3'], prog, input.frames / input.rate);
+      const f = r.get('OUT.MP3'); if (!f || !f.length) throw new Error('l3enc produced no file');
+      return Object.assign({ file: f, ext: 'mp3' }, await decodeWith(['-p', 'mp3float'], 'out.mp3', f));
+    } },
+  { id: 'xing97', group: 'MP3 · originals (emulated)', name: 'Xing tompg v3.0 (1997, Windows)', ext: 'mp3', emulated: true, ownChannels: true, needsRate: true,
+    extFor: v => 'mp' + v.L,
+    desc: 'Xing Technology\'s 1997 command-line encoder (tompg, "MPEG Layer I/II/III audio encode v3.0"), the fast encoder behind countless late-90s MP3s. The real Windows program running in the emulated PC. It is quick even under emulation.',
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts(MPEG_RATES), def: 'src', sub: 'Source rate when it is an MPEG rate, otherwise the nearest one.' },
+      { k: 'L', label: 'Layer (-L)', type: 'sel', opts: [['3', 'Layer III'], ['2', 'Layer II'], ['1', 'Layer I']], def: '3' },
+      { k: 'B', label: 'Bitrate per channel (-B)', type: 'sel', opts: [['-1', 'encoder chooses']].concat([8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192].map(b => [String(b), b + ' kbps'])), def: '-1', sub: 'Stereo doubles it.' },
+      { k: 'M', label: 'Mode (-M)', type: 'sel', opts: [['', 'encoder default'], ['0', 'stereo'], ['1', 'joint stereo'], ['2', 'dual'], ['3', 'mono']], def: '' },
+      { k: 'N', label: 'True-stereo subbands (-N)', type: 'sel', opts: [['-1', 'encoder chooses'], ['4', '4'], ['8', '8'], ['12', '12'], ['16', '16']], def: '-1', sub: 'Joint stereo only' },
+      { k: 'S', label: 'Input filter (-S)', type: 'sel', opts: [['-1', 'encoder chooses'], ['0', 'none'], ['1', 'DC blocking']], def: '-1', adv: true },
+      { k: 'P', label: 'Psychoacoustic passes (-P)', type: 'sel', opts: [['-1', 'encoder chooses'], ['0', '0'], ['1', '1'], ['2', '2']], def: '-1' },
+      { k: 'A', label: 'Output rate (-A)', type: 'sel', opts: [['0', 'track input'], ['1', 'MPEG-1 rate'], ['2', 'MPEG-2 rate (half)']].concat(MPEG_RATES.map(r => [String(r), fmtRate(r)])), def: '0' },
+    ],
+    plan(S, v) { const rate = v.rate && v.rate !== 'src' ? +v.rate : nearestRate(S.rate, MPEG_RATES); return { rate, ch: S.ch, note: rate !== S.rate ? 'Before encoding: resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(rate) + ' (tompg only takes MPEG rates).' : '' }; },
+    async encode(S, v, input, sched, prog) {
+      const a = ['in.wav', 'out.mp3', '-L' + v.L, '-B' + v.B, '-N' + v.N, '-S' + v.S, '-P' + v.P, '-A' + v.A]; if (v.M !== '') a.push('-M' + v.M);
+      const r = await runWin('xing-tompg.exe', a.join(' '), makeWav(input.data, input.ch, input.rate, 16, false), ['OUT.MP3'], prog, input.frames / input.rate);
+      const f = r.get('OUT.MP3'); if (!f || !f.length) throw winFail(r, 'tompg');
+      const ext = 'mp' + v.L; return Object.assign({ file: f, ext }, await decodeWith(['-p', ['', 'mp1float', 'mp2float', 'mp3float'][+v.L]], 'out.' + ext, f));
+    } },
+  { id: 'mp3enc31', group: 'MP3 · originals (emulated)', name: 'Fraunhofer MP3enc 3.1 demo (1998, Windows)', ext: 'mp3', emulated: true, ownChannels: true, needsRate: false,
+    desc: 'Fraunhofer\'s 1998 "next generation" command-line encoder, the official free demo version, running in the emulated PC. The demo stops after 30 seconds of audio per file, and its licence allows testing and evaluation only (nothing encoded with it may be sold, published on paid media or broadcast). It picks its own output rate and bandwidth unless you override them. Slow under emulation, especially at high quality settings.',
+    controls: [
+      { k: 'br', label: 'Bitrate (-br)', type: 'sel', opts: [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256, 320].map(b => [String(b), b + ' kbps']), def: '128', sub: '8–18 kbps need mono (Downmix).' },
+      { k: 'qual', label: 'Quality (-qual)', type: 'num', min: 0, max: 9, step: 1, def: 5, sub: '0 = fastest … 9 = best (much slower)' },
+      { k: 'dm', label: 'Downmix to mono (-dm)', type: 'tog', def: false, sub: 'L+R, −6 dB' },
+      { k: 'esr', label: 'Output rate (-esr)', type: 'sel', opts: [['', 'encoder chooses']].concat(MPEG_RATES.map(r => [String(r), fmtRate(r)])), def: '' },
+      { k: 'bw', label: 'Bandwidth (-bw)', type: 'num', min: 0, max: 24000, step: 100, def: 0, unit: 'Hz', sub: '0 = encoder chooses' },
+      { k: 'nois', label: 'No intensity stereo (-no-is)', type: 'tog', def: false },
+      { k: 'crc', label: 'CRC (-crc)', type: 'tog', def: false, adv: true, sub: 'The 3.1 demo\'s CRC is known to be buggy (Fraunhofer\'s own note).' },
+    ],
+    plan(S, v) { const n = []; if (S.frames / S.rate > 30) n.push('the demo encodes only the first 30 seconds of each file'); return { rate: S.rate, ch: S.ch, note: n.length ? 'Note: ' + n.join('; ') + '.' : '' }; },
+    async encode(S, v, input, sched, prog) {
+      const a = ['-if', 'in.wav', '-of', 'out.mp3', '-br', String(+v.br * 1000), '-qual', String(v.qual)]; if (v.dm) a.push('-dm'); if (v.esr) a.push('-esr', v.esr); if (+v.bw) a.push('-bw', String(v.bw)); if (v.nois) a.push('-no-is'); if (v.crc) a.push('-crc');
+      const r = await runWin('mp3enc31demo.exe', a.join(' '), makeWav(input.data, input.ch, input.rate, 16, false), ['OUT.MP3'], prog, input.frames / input.rate * 4);
+      const f = r.get('OUT.MP3'); if (!f || !f.length) throw winFail(r, 'MP3enc');
+      return Object.assign({ file: f, ext: 'mp3' }, await decodeWith(['-p', 'mp3float'], 'out.mp3', f));
+    } },
+  { id: 'twinvq', group: 'TwinVQ', name: 'NTT TwinVQ (SDK 2000, Windows)', ext: 'vqf', emulated: true, ownChannels: false, needsRate: true,
+    desc: 'NTT\'s TwinVQ (Transform-domain Weighted Interleave Vector Quantization), the .vqf format Yamaha pushed in 1998–2000 as the low-bitrate rival to MP3. Instead of quantising each coefficient it matches whole interleaved vectors against fixed codebooks, which gives its smeared, watery, "underwater choir" artefacts. This is NTT\'s own encoder DLL and test program, running in the emulated PC (about four seconds per second of audio).',
+    controls: [
+      { k: 'mode', label: 'Mode (rate · kbps per channel)', type: 'sel', opts: [['8_8', '8 kHz · 8 kbps'], ['11_8', '11.025 kHz · 8 kbps'], ['11_10', '11.025 kHz · 10 kbps'], ['16_6', '16 kHz · 6 kbps'], ['16_16', '16 kHz · 16 kbps'], ['22_20', '22.05 kHz · 20 kbps'], ['22_24', '22.05 kHz · 24 kbps'], ['22_32', '22.05 kHz · 32 kbps'], ['44_40', '44.1 kHz · 40 kbps'], ['44_48', '44.1 kHz · 48 kbps']], def: '22_24', sub: 'The only modes NTT shipped codebooks for. Stereo doubles the bitrate.' },
+      { k: 'ch', label: 'Channels (-c)', type: 'sel', opts: [['1', 'stereo'], ['0', 'mono (L+R)/2']], def: '1' },
+      { k: 'n', label: 'Search candidates (-n N_CAN)', type: 'sel', opts: [1, 2, 4, 8, 16].map(n => [String(n), String(n)]), def: '16', sub: 'Fewer = faster, coarser vector choices' },
+    ],
+    plan(S, v) { const fs = { 8: 8000, 11: 11025, 16: 16000, 22: 22050, 44: 44100 }[v.mode.split('_')[0]], ch = v.ch === '0' ? 1 : 2, n = []; if (fs !== S.rate) n.push('resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(fs)); if (ch === 1 && S.ch === 2) n.push('downmixed to mono as (L+R)/2'); if (ch === 2 && S.ch === 1) n.push('mono copied to both channels'); return { rate: fs, ch, note: n.length ? 'Before encoding: ' + n.join('; ') + '.' : '' }; },
+    async encode(S, v, input, sched, prog) {
+      const [f0, b] = v.mode.split('_'), ch = v.ch === '0' ? 1 : 2;
+      const r = await runWin('tvq-testenc.exe', `-c ${v.ch} -f ${f0} -b ${+b * ch} -n ${v.n} in.wav out.vqf`, makeWav(input.data, input.ch, input.rate, 16, false), ['OUT.VQF'], prog, input.frames / input.rate * 2, [['TVQENC.DLL', 'tvqenc.dll']]);
+      const f = r.get('OUT.VQF'); if (!f || !f.length) throw winFail(r, 'TwinVQ');
+      return Object.assign({ file: f, ext: 'vqf' }, await decodeWith(['-d'], 'out.vqf', f));
+    } },
+  { id: 'pac', group: 'PAC', name: 'Lucent PAC / EPAC (1997, Windows)', ext: 'pac', emulated: true, ownChannels: false, needsRate: true,
+    desc: 'Lucent\'s Perceptual Audio Coder (EPAC, the "AX-series audio encoder" from Bell Labs), the codec of 1998-99 internet music services and the XM satellite radio lineage. These are Lucent\'s own encoder and decoder DLLs from Elektroson\'s free AudioLib 1.0, driven by a small program written for this app and run in the emulated PC (about two seconds per second of audio). The codec file is the raw PAC packet stream, each packet with a 2-byte length in front (this app\'s own framing; AudioLib\'s file layout was not copied).',
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: [44100, 32000, 22050, 16000, 11025, 8000].map(r => [String(r), fmtRate(r)]), def: '44100' },
+      { k: 'br', label: 'Bitrate', type: 'sel', opts: [8, 12, 16, 18, 20, 24, 30, 40, 48, 56, 64, 96, 128].map(b => [String(b), b + ' kbps']), def: '64', sub: 'Total for all channels. 44.1 kHz needs 64 kbps or more, 32 kHz needs 56 or more.' },
+      { k: 'ch', label: 'Channels', type: 'sel', opts: [['2', 'stereo'], ['1', 'mono (L+R)/2']], def: '2' },
+    ],
+    plan(S, v) { const rate = +v.rate, ch = +v.ch, n = []; if (rate !== S.rate) n.push('resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(rate)); if (ch === 1 && S.ch === 2) n.push('downmixed to mono as (L+R)/2'); if (ch === 2 && S.ch === 1) n.push('mono copied to both channels'); return { rate, ch, note: n.length ? 'Before encoding: ' + n.join('; ') + '.' : '' }; },
+    async encode(S, v, input, sched, prog) {
+      const rate = +v.rate, br = +v.br * 1000, ch = +v.ch;
+      if ((rate === 44100 && br < 64000) || (rate === 32000 && br < 56000)) throw new Error('PAC needs at least ' + (rate === 44100 ? 64 : 56) + ' kbps at ' + fmtRate(rate));
+      // 16-bit interleaved PCM, with silence after it so the encoder's 5-frame lookahead is flushed out
+      const pad = 6144 * ch, n = input.data.length, pcm = new Int16Array(n + pad);
+      for (let k = 0; k < n; k++) { const x = Math.max(-1, Math.min(1, input.data[k])); pcm[k] = Math.round(x * 32767); }
+      const files = new Map(); for (const [d, a] of HX_FILES.concat([['PACDRV.EXE', 'pacdrv.exe'], ['AX0000TX.DLL', 'pac-ax0000tx.dll'], ['AX0000RX.DLL', 'pac-ax0000rx.dll'], ['MSVCRT.DLL', 'pac-msvcrt.dll'], ['ELE_AX00.INI', 'pac-ele_ax00.ini']])) files.set(d, await asset(a));
+      files.set('IN.RAW', new Uint8Array(pcm.buffer));
+      const args = `${rate} ${ch} ${br} 1`;
+      const r = await runDos(files, ['hdpmi32 -r > nul', `dpmild32 pacdrv.exe in.raw out.pac ${args} ${1024 * ch} > log.txt`, `dpmild32 pacdrv.exe d out.pac out.raw ${args} > log2.txt`], ['OUT.PAC', 'OUT.RAW', 'LOG.TXT'], prog, input.frames / input.rate * 2);
+      const f = r.get('OUT.PAC'), o = r.get('OUT.RAW'); if (!f || !f.length || !o || !o.length) throw new Error('PAC failed' + (r.has('LOG.TXT') ? ': ' + new TextDecoder().decode(r.get('LOG.TXT')).replace(/\r/g, ' ').slice(-200) : ''));
+      const i16 = new Int16Array(o.buffer, o.byteOffset, o.length >> 1), dec = new Float32Array(i16.length); for (let k = 0; k < i16.length; k++) dec[k] = i16[k] / 32768;
+      return { file: f, ext: 'pac', dec, rate, ch };
+    } },
+  { id: 'mpc115', group: 'Musepack', name: 'Musepack SV7 (mppenc 1.15u, 2004, Windows)', ext: 'mpc', emulated: true, ownChannels: true, needsRate: true,
+    desc: 'The final SV7 encoder (Frank Klemm\'s 1.15u line), the version most Musepack files of the 2000s were made with. The real Windows build in the emulated PC (about two seconds per second of audio).',
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts([32000, 44100, 48000]), def: 'src', sub: 'Source rate when allowed, otherwise the nearest.' },
+      { k: 'q', label: 'Quality (--quality)', type: 'num', min: 0, max: 10, step: 0.05, def: 5, sub: '2 telephone · 4 thumb · 5 radio/standard · 6 xtreme · 7 insane · 8 braindead' },
+      { k: 'nmt', label: 'NMT (--nmt)', type: 'num', min: -30, max: 60, step: 0.5, def: 6.5, unit: 'dB', adv: true },
+      { k: 'tmn', label: 'TMN (--tmn)', type: 'num', min: -30, max: 60, step: 0.5, def: 18, unit: 'dB', adv: true },
+      { k: 'pns', label: 'PNS (--pns)', type: 'num', min: 0, max: 20, step: 0.05, def: 0, unit: 'dB', adv: true },
+      { k: 'bw', label: 'Max bandwidth (--bw)', type: 'num', min: 0, max: 24000, step: 100, def: 0, unit: 'Hz', sub: '0 = by quality', adv: true },
+      { k: 'minSMR', label: 'Minimum SMR (--minSMR)', type: 'num', min: -20, max: 40, step: 0.5, def: 0, unit: 'dB', adv: true },
+      { k: 'ltqx', label: 'Threshold in quiet (--ltq x)', type: 'sel', opts: [['', 'default'], ['0', '0 ISO'], ['1', '1 Buschmann'], ['2', '2 Filburt'], ['3', '3 Klemm'], ['4', '4 Buschmann-Klemm'], ['5', '5 min(Klemm, Buschmann)']], def: '', adv: true },
+      { k: 'ltqyy', label: 'HF roll-off (--ltq yy)', type: 'num', min: 0, max: 99, step: 1, def: 50, show: v => v.ltqx !== '', adv: true },
+      { k: 'ltq_gain', label: 'Threshold gain (--ltq_gain)', type: 'num', min: -40, max: 40, step: 0.5, def: 0, unit: 'dB', adv: true },
+      { k: 'ltq_max', label: 'Threshold max (--ltq_max)', type: 'num', min: 0, max: 120, step: 1, def: 76, unit: 'dB', adv: true },
+      { k: 'ltq_var', label: 'Adaptive threshold (--ltq_var)', type: 'num', min: 0, max: 10, step: 0.1, def: 1, sub: '0 = off', adv: true },
+      { k: 'tmpMask', label: 'Postmasking (--tmpMask)', type: 'tog', def: true, adv: true },
+      { k: 'ms', label: 'Mid/side (--ms)', type: 'sel', opts: [['0', '0 off'], ['1', '1 reduced'], ['2', '2 on'], ['3', '3 decoupled'], ['10', '10'], ['11', '11'], ['12', '12'], ['13', '13'], ['15', '15']], def: '2', adv: true },
+      { k: 'ans', label: 'Adaptive noise shaping (--ans)', type: 'sel', opts: [['0', 'off'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']], def: '3', adv: true },
+      { k: 'cvd', label: 'Clear voice detection (--cvd)', type: 'sel', opts: [['0', 'off'], ['1', 'on'], ['2', 'dual']], def: '2', adv: true },
+      { k: 'shortthr', label: 'Short FFT threshold (--shortthr)', type: 'num', min: 0, max: 50, step: 0.5, def: 5, adv: true },
+      { k: 'transdet', label: 'Transient slew rate (--transdet)', type: 'num', min: 0, max: 1000, step: 5, def: 200, adv: true },
+      { k: 'minval', label: 'MinVal method (--minval)', type: 'sel', opts: [['', 'default'], ['1', '1 Buschmann'], ['2', '2 Klemm'], ['3', '3 Klemm']], def: '', adv: true },
+      { k: 'noxlevel', label: 'Old clipping strategy (--noxlevel)', type: 'tog', def: false, adv: true },
+    ],
+    plan(S, v) { const L = [32000, 44100, 48000], rate = v.rate && v.rate !== 'src' ? +v.rate : nearestRate(S.rate, L); return { rate, ch: S.ch, note: rate !== S.rate ? 'Before encoding: resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(rate) + '.' : '' }; },
+    async encode(S, v, input, sched, prog) {
+      const a = ['--silent', '--overwrite', '--quality', String(v.q), '--nmt', String(v.nmt), '--tmn', String(v.tmn), '--pns', String(v.pns), '--minSMR', String(v.minSMR), '--ltq_gain', String(v.ltq_gain), '--ltq_max', String(v.ltq_max), '--ltq_var', String(v.ltq_var), '--tmpMask', v.tmpMask ? '1' : '0', '--ms', v.ms, '--ans', v.ans, '--cvd', v.cvd, '--shortthr', String(v.shortthr), '--transdet', String(v.transdet)];
+      if (+v.bw) a.push('--bw', String(v.bw)); if (v.ltqx !== '') a.push('--ltq', v.ltqx + String(v.ltqyy).padStart(2, '0')); if (v.minval) a.push('--minval', v.minval); if (v.noxlevel) a.push('--noxlevel');
+      const r = await runWin('mppenc115u.exe', a.join(' ') + ' in.wav out.mpc', makeWav(input.data, input.ch, input.rate, 16, false), ['OUT.MPC'], prog, input.frames / input.rate);
+      const f = r.get('OUT.MPC'); if (!f || !f.length) throw winFail(r, 'mppenc 1.15u');
+      return Object.assign({ file: f, ext: 'mpc' }, await decodeWith(['-d'], 'out.mpc', f));
+    } },
+  { id: 'xing99', group: 'MP3 · originals (emulated)', name: 'Xing MP3 Encoder 1.5 (1999, Windows)', ext: 'mp3', emulated: true, ownChannels: true, needsRate: true,
+    desc: 'Xing\'s 1999 encoder engine (the x3enc command-line front end and its XMEENCMP3 COM engine), the "Xing sound" of AudioCatalyst-era rips with its high-frequency mode and early VBR. The real programs run in the emulated PC; the Windows component system they expect is replaced by a small stand-in written for this app. Fast even under emulation.',
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts([16000, 22050, 24000, 32000, 44100, 48000]), def: 'src', sub: 'Source rate when allowed, otherwise the nearest.' },
+      { k: 'rc', label: 'Rate control', type: 'sel', opts: [['cbr', 'CBR (-b)'], ['vbr', 'VBR (-v)']], def: 'cbr' },
+      { k: 'b', label: 'Bitrate (-b)', type: 'sel', opts: [16, 24, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320].map(b => [String(b), b + ' kbps']), def: '128', sub: '32–48 kHz: 48–320. 16–24 kHz: 16–32 (or up to 160 with Choose best rate). Invalid ones are reported.', show: v => v.rc === 'cbr' },
+      { k: 'v', label: 'VBR level (-v)', type: 'num', min: 1, max: 100, step: 1, def: 50, sub: 'Xing lists 1, 30, 50, 75 and 100', show: v => v.rc === 'vbr' },
+      { k: 'ch', label: 'Channels', type: 'sel', opts: [['', 'encoder default'], ['s', 'simple stereo when possible (-s)'], ['d', 'downmix to mono (-d)']], def: '' },
+      { k: 'r', label: 'Choose best sample rate (-r)', type: 'tog', def: false },
+      { k: 'l', label: 'No high frequencies (-l)', type: 'tog', def: false },
+      { k: 'c', label: 'Copyright bit off (-c)', type: 'tog', def: false, adv: true },
+      { k: 'o', label: 'Original bit off (-o)', type: 'tog', def: false, adv: true },
+    ],
+    plan(S, v) { const L = [16000, 22050, 24000, 32000, 44100, 48000], rate = v.rate && v.rate !== 'src' ? +v.rate : nearestRate(S.rate, L); return { rate, ch: S.ch, note: rate !== S.rate ? 'Before encoding: resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(rate) + '.' : '' }; },
+    async encode(S, v, input, sched, prog) {
+      const a = ['in.wav', 'out.mp3', '-q', v.rc === 'cbr' ? '-b' + (+v.b * 1000) : '-v' + v.v]; if (v.ch) a.push('-' + v.ch); if (v.r) a.push('-r'); if (v.l) a.push('-l'); if (v.c) a.push('-c'); if (v.o) a.push('-o');
+      const r = await runWin('xing-x3enc.exe', a.join(' '), makeWav(input.data, input.ch, input.rate, 16, false), ['OUT.MP3'], prog, input.frames / input.rate,
+        [['OLE32.DLL', 'ole32.dll'], ['OLEAUT32.DLL', 'oleaut32.dll'], ['MFC42.DLL', 'mfc42.dll'], ['MSVCRT.DLL', 'xing-msvcrt.dll'], ['XMEENC.DLL', 'xing-xmeenc.dll'], ['XMEPROG.DLL', 'xing-xmeprog.dll']], ['COMSERVERS=XMEENC.DLL XMEPROG.DLL']);
+      const f = r.get('OUT.MP3'); if (!f || !f.length) throw winFail(r, 'Xing');
+      return Object.assign({ file: f, ext: 'mp3' }, await decodeWith(['-p', 'mp3float'], 'out.mp3', f));
+    } },
+  { id: 'blade060', group: 'MP3 · originals (emulated)', name: 'BladeEnc 0.60 (1998, Windows)', ext: 'mp3', emulated: true, ownChannels: false, needsRate: true,
+    desc: 'An early BladeEnc release from 1998, two years before the 0.94 code the Blade entry uses: the original Windows program in the emulated PC. Slow under emulation (roughly seven seconds per second of audio).',
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts([32000, 44100, 48000]), def: 'src', sub: 'Source rate when allowed, otherwise the nearest.' },
+      { k: 'br', label: 'Bitrate', type: 'sel', opts: [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320].map(b => [String(b), b + ' kbps']), def: '128' },
+      { k: 'mono', label: 'Mono (-MONO, L+R)', type: 'tog', def: false },
+      { k: 'crc', label: 'CRC (-CRC)', type: 'tog', def: false, adv: true },
+      { k: 'priv', label: 'Private flag (-PRIVATE)', type: 'tog', def: false, adv: true },
+      { k: 'copyr', label: 'Copyright flag (-COPYRIGHT)', type: 'tog', def: false, adv: true },
+      { k: 'copy', label: 'Clear original flag (-COPY)', type: 'tog', def: false, adv: true },
+    ],
+    plan(S, v) { const rate = v.rate && v.rate !== 'src' ? +v.rate : nearestRate(S.rate, [32000, 44100, 48000]); const n = []; if (rate !== S.rate) n.push('resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(rate)); if (S.ch === 1) n.push('mono copied to both channels'); return { rate, ch: 2, note: n.length ? 'Before encoding: ' + n.join('; ') + '.' : '' }; },
+    async encode(S, v, input, sched, prog) {
+      const a = ['-' + v.br, '-QUIT']; if (v.mono) a.push('-MONO'); if (v.crc) a.push('-CRC'); if (v.priv) a.push('-PRIVATE'); if (v.copyr) a.push('-COPYRIGHT'); if (v.copy) a.push('-COPY');
+      const r = await runWin('blade060.exe', a.join(' ') + ' in.wav', makeWav(input.data, input.ch, input.rate, 16, false), ['IN.MP3'], prog, input.frames / input.rate);
+      const f = r.get('IN.MP3'); if (!f || !f.length) throw winFail(r, 'BladeEnc 0.60');
+      return Object.assign({ file: f, ext: 'mp3' }, await decodeWith(['-p', 'mp3float'], 'out.mp3', f));
+    } },
+  { id: 'lame320', group: 'MP3 · originals (emulated)', name: 'LAME 3.20 (1999, Windows)', ext: 'mp3', emulated: true, ownChannels: true, needsRate: true,
+    desc: 'LAME as it was in mid-1999, a few months after it stopped being a patch set for the ISO code: young psychoacoustics, the first VBR. The original Windows build in the emulated PC (about three seconds per second of audio).',
+    controls: [
+      { k: 'rate', label: 'Sample rate', type: 'sel', opts: rateOpts([16000, 22050, 24000, 32000, 44100, 48000]), def: 'src', sub: 'This LAME cannot resample: the input is converted first.' },
+      { k: 'rc', label: 'Rate control', type: 'sel', opts: [['cbr', 'CBR (-b)'], ['vbr', 'VBR (-v)']], def: 'cbr' },
+      { k: 'b', label: 'Bitrate (-b)', type: 'sel', opts: [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256, 320].map(b => [String(b), b + ' kbps']), def: '128', sub: 'In VBR mode, the minimum bitrate.' },
+      { k: 'V', label: 'VBR quality (-V)', type: 'num', min: 0, max: 9, step: 1, def: 4, sub: '0 = best, 9 = smallest', show: v => v.rc === 'vbr' },
+      { k: 'm', label: 'Mode (-m)', type: 'sel', opts: [['', 'encoder default'], ['s', 'stereo'], ['j', 'joint stereo'], ['f', 'forced mid/side'], ['m', 'mono']], def: '' },
+      { k: 'a', label: 'Downmix to mono (-a)', type: 'tog', def: false },
+      { k: 'h', label: 'Experimental quality (-h)', type: 'tog', def: false },
+      { k: 'f', label: 'Fast mode, low quality (-f)', type: 'tog', def: false },
+      { k: 'k', label: 'Keep the top band (-k, no sfb21 cutoff)', type: 'tog', def: false },
+      { k: 'd', label: 'Independent block types (-d)', type: 'tog', def: false, adv: true },
+      { k: 'p', label: 'CRC (-p)', type: 'tog', def: false, adv: true },
+      { k: 'c', label: 'Copyright flag (-c)', type: 'tog', def: false, adv: true },
+      { k: 'o', label: 'Non-original flag (-o)', type: 'tog', def: false, adv: true },
+      { k: 't', label: 'No Xing VBR tag (-t)', type: 'tog', def: false, adv: true, show: v => v.rc === 'vbr' },
+    ],
+    plan(S, v) { const L = [16000, 22050, 24000, 32000, 44100, 48000], rate = v.rate && v.rate !== 'src' ? +v.rate : nearestRate(S.rate, L); return { rate, ch: S.ch, note: rate !== S.rate ? 'Before encoding: resampled ' + fmtRate(S.rate) + ' → ' + fmtRate(rate) + '.' : '' }; },
+    async encode(S, v, input, sched, prog) {
+      const a = ['-S', '-b', v.b]; if (v.rc === 'vbr') a.push('-v', '-V', String(v.V)); if (v.m) a.push('-m', v.m);
+      for (const k of ['a', 'h', 'f', 'k', 'd', 'p', 'c', 'o']) if (v[k]) a.push('-' + k); if (v.rc === 'vbr' && v.t) a.push('-t');
+      const r = await runWin('lame320.exe', a.join(' ') + ' in.wav out.mp3', makeWav(input.data, input.ch, input.rate, 16, false), ['OUT.MP3'], prog, input.frames / input.rate);
+      const f = r.get('OUT.MP3'); if (!f || !f.length) throw winFail(r, 'LAME 3.20');
+      return Object.assign({ file: f, ext: 'mp3' }, await decodeWith(['-p', 'mp3float'], 'out.mp3', f));
+    } },
+  { id: 'mpc090', group: 'Musepack', name: 'Musepack SV7 (mppenc 0.90i, 2000, Windows)', ext: 'mpc', emulated: true, ownChannels: true, needsRate: true,
+    desc: 'Andree Buschmann\'s mppenc 0.90i, the SV7 stream version from the MPEGplus days, with its original switch set. The real Windows build in the emulated PC (about two seconds per second of audio). Two builds were released; they differ slightly.',
+    controls: [
+      { k: 'build', label: 'Build', type: 'sel', opts: [['v1', 'mppenc-v1'], ['v2', 'mppenc-v2']], def: 'v1' },
+      { k: 'prof', label: 'Profile', type: 'sel', opts: [['thumb', 'thumb'], ['radio', 'radio'], ['standard', 'standard'], ['xtreme', 'xtreme'], ['insane', 'insane']], def: 'standard' },
+      { k: 'ms', label: 'Mid/side (-ms)', type: 'sel', opts: [['0', 'off'], ['1', 'on'], ['2', 'enhanced']], def: '2' },
+      { k: 'cvd', label: 'Clear voice detection (-cvd)', type: 'tog', def: true },
+      { k: 'bw', label: 'Max bandwidth (-bw)', type: 'num', min: 0, max: 22050, step: 50, def: 22050, unit: 'Hz' },
+      { k: 'ltq', label: 'Threshold in quiet (-ltq)', type: 'sel', opts: [['iso', 'iso'], ['ank', 'ank (default)'], ['fil', 'fil']], def: 'ank', adv: true },
+      { k: 'ltq_gain', label: 'Threshold gain (-ltq_gain)', type: 'num', min: -40, max: 40, step: 0.5, def: 0, unit: 'dB', adv: true },
+      { k: 'ltq_max', label: 'Threshold max (-ltq_max)', type: 'num', min: 0, max: 120, step: 1, def: 83, unit: 'dB', adv: true },
+      { k: 'minSMR', label: 'Minimum SMR (-minSMR)', type: 'num', min: -20, max: 40, step: 0.5, def: 0, unit: 'dB', adv: true },
+      { k: 'tmpMask', label: 'Postmasking (-tmpMask)', type: 'tog', def: true, adv: true },
+      { k: 'nmt', label: 'NMT (-nmt)', type: 'num', min: -30, max: 60, step: 0.5, def: 6, unit: 'dB', adv: true },
+      { k: 'tmn', label: 'TMN (-tmn)', type: 'num', min: -30, max: 60, step: 0.5, def: 18, unit: 'dB', adv: true },
+    ],
+    plan(S, v) { const n = []; if (S.rate !== 44100) n.push('resampled ' + fmtRate(S.rate) + ' → 44.1 kHz (this mppenc only takes 44.1 kHz)'); return { rate: 44100, ch: S.ch, note: n.length ? 'Before encoding: ' + n.join('; ') + '.' : '' }; },
+    async encode(S, v, input, sched, prog) {
+      const a = ['in.wav', 'out.mpc', '-forcewrite', '-' + v.prof, '-ms', v.ms, '-cvd', v.cvd ? '1' : '0', '-bw', String(v.bw), '-ltq', v.ltq, '-ltq_gain', String(v.ltq_gain), '-ltq_max', String(v.ltq_max), '-minSMR', String(v.minSMR), '-tmpMask', v.tmpMask ? '1' : '0', '-nmt', String(v.nmt), '-tmn', String(v.tmn)];
+      const r = await runWin('mppenc090-' + v.build + '.exe', a.join(' '), makeWav(input.data, input.ch, input.rate, 16, false), ['OUT.MPC'], prog, input.frames / input.rate);
+      const f = r.get('OUT.MPC'); if (!f || !f.length) throw winFail(r, 'mppenc 0.90i');
+      return Object.assign({ file: f, ext: 'mpc' }, await decodeWith(['-d'], 'out.mpc', f));
+    } },
+);
+
+function cleanErr(s) { return (s || '').split('\n').filter(l => /error|invalid|unsupported|not supported|must|cannot|can't|bad/i.test(l)).slice(-2).join(' ').trim(); }
+
+// ---------------- settings ui ----------------
+let ENC = null, VALS = {};
+function buildEncSel() {
+  const sel = $('#encSel'); const groups = {};
+  for (const e of ENCODERS) (groups[e.group] = groups[e.group] || []).push(e);
+  for (const g in groups) { const og = document.createElement('optgroup'); og.label = g; for (const e of groups[g]) { const o = document.createElement('option'); o.value = e.id; o.textContent = e.name; og.appendChild(o); } sel.appendChild(og); }
+  sel.value = store.get('enc', 'lame'); if (!ENCODERS.find(e => e.id === sel.value)) sel.value = 'lame';
+  sel.onchange = () => selectEnc(sel.value); selectEnc(sel.value);
+}
+function selectEnc(id) {
+  ENC = ENCODERS.find(e => e.id === id); store.set('enc', id);
+  const saved = store.get('v.' + id, {}); VALS = {};
+  for (const c of ENC.controls) VALS[c.k] = saved[c.k] !== undefined ? saved[c.k] : c.def;
+  $('#encDesc').textContent = ENC.desc; buildCtls(); updateFmt(); renderLanes(); refreshAutoMarks();
+}
+function buildCtls() {
+  const box = $('#ctls'); box.innerHTML = '';
+  const main = document.createElement('div'), adv = document.createElement('details');
+  adv.innerHTML = '<summary>Advanced</summary>';
+  for (const c of ENC.controls) {
+    const row = document.createElement('div'); row.className = 'row'; row.dataset.k = c.k;
+    const lab = document.createElement('label'); lab.textContent = c.label; row.appendChild(lab);
+    const ctl = document.createElement('div'); ctl.className = 'ctl'; row.appendChild(ctl);
+    let el;
+    if (c.type === 'sel') { el = document.createElement('select'); for (const [v, t] of c.opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; el.appendChild(o); } el.value = String(VALS[c.k]); el.onchange = () => set(c, el.value); }
+    else if (c.type === 'tog') { el = document.createElement('input'); el.type = 'checkbox'; el.checked = !!VALS[c.k]; el.onchange = () => set(c, el.checked); }
+    else {
+      el = document.createElement('input'); el.type = 'range'; el.min = c.min; el.max = c.max; el.step = c.step; el.value = VALS[c.k];
+      const val = document.createElement('span'); val.className = 'val'; const show = () => val.textContent = (+VALS[c.k]).toFixed(dec(c.step)) + (c.unit ? ' ' + c.unit : '');
+      el.oninput = () => { VALS[c.k] = +el.value; show(); save(); };
+      el.onchange = () => set(c, +el.value);
+      val.onclick = () => { const t = prompt(c.label + (c.unit ? ' (' + c.unit + ')' : ''), VALS[c.k]); if (t === null) return; const n = Math.min(c.max, Math.max(c.min, +t)); if (!isNaN(n)) { el.value = n; set(c, n); show(); } };
+      show(); ctl.appendChild(el); ctl.appendChild(val); el = null;
+    }
+    if (el) ctl.appendChild(el);
+    const target = c.adv ? adv : main; target.appendChild(row);
+    if (c.sub) { const s = document.createElement('div'); s.className = 'sub'; s.textContent = c.sub; s.dataset.k = c.k; target.appendChild(s); }
+  }
+  box.appendChild(main); if (adv.children.length > 1) box.appendChild(adv);
+  refreshShow();
+}
+const dec = s => { const t = String(s); return t.includes('.') ? t.split('.')[1].length : 0; };
+function set(c, v) { VALS[c.k] = v; save(); refreshShow(); updateFmt(); renderLanes(); refreshAutoMarks(); }
+function save() { store.set('v.' + ENC.id, VALS); }
+function refreshShow() { for (const c of ENC.controls) { const on = !c.show || c.show(VALS); document.querySelectorAll(`#ctls [data-k="${c.k}"]`).forEach(el => el.style.display = on ? '' : 'none'); } }
+function updateFmt() {
+  if (!ENC) return;
+  if (!SRC) { $('#fmtInfo').textContent = ''; return; }
+  const p = ENC.plan(SRC, VALS);
+  $('#fmtInfo').innerHTML = (p.outRate ? `Fed at <b>${fmtRate(p.rate)} ${fmtCh(p.ch)}</b>, encodes at <b>${fmtRate(p.outRate)}</b>` : `Encodes at <b>${fmtRate(p.rate)} ${fmtCh(p.ch)}</b>`) + (p.note ? `<div class="note warn">${p.note}</div>` : '');
+}
+
+// ---------------- render engine ----------------
+function downmix(data, ch) { if (ch === 1) return data; const n = data.length / 2, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = (data[2 * i] + data[2 * i + 1]) * 0.5; return o; }
+function upmix(data) { const o = new Float32Array(data.length * 2); for (let i = 0; i < data.length; i++) o[2 * i] = o[2 * i + 1] = data[i]; return o; }
+const byId = id => ENCODERS.find(e => e.id === id);
+function valsFor(id) { if (ENC && id === ENC.id) return VALS; const e = byId(id), saved = store.get('v.' + id, {}), v = {}; for (const c of e.controls) v[c.k] = saved[c.k] !== undefined ? saved[c.k] : c.def; return v; }
+// Encoder input: channel conversion done here (exact (L+R)/2), rate conversion only where the encoder has no resampler
+async function prepInput(e, S, data, plan) {
+  let ch = S.ch, d = data;
+  if (!e.ownChannels) { if (plan.ch === 1 && ch === 2) { d = downmix(d, 2); ch = 1; } else if (plan.ch === 2 && ch === 1) { d = upmix(d); ch = 2; } }
+  let rate = S.rate;
+  if ((e.needsRate || e.id === 'twolame') && plan.rate !== rate) { d = await resample(d, rate, ch, plan.rate, ch); rate = plan.rate; }
+  return { data: d, ch, rate, frames: d.length / ch };
+}
+async function resample(d, r1, ch1, r2, ch2) {
+  if (r1 === r2 && ch1 === ch2) return d;
+  const r = await run('fx', ['-r', 'in.f32', String(r1), String(ch1), String(r2), String(ch2), 'out.f32'], new Map([['in.f32', f32bytes(d)]]));
+  const j = lastJSON(r.stdout); if (!j || !j.ok) throw new Error('resample failed');
+  return bytesF32(r.out.get('out.f32'));
+}
+const LAME_VALID = { 1: [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], 2: [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160], 25: [8, 16, 24, 32, 40, 48, 56, 64] };
+function lameValidBr(kbps, rate) { const list = rate >= 32000 ? LAME_VALID[1] : rate >= 16000 ? LAME_VALID[2] : LAME_VALID[25]; let b = list[0]; for (const x of list) if (Math.abs(x - kbps) < Math.abs(b - kbps)) b = x; return b; }
+
+// --- delay measurement: encode a probe with identical settings and find where it lands ---
+const PROBE_T = [0.12, 0.31, 0.47, 0.71, 0.86, 1.13, 1.27, 1.52, 1.69, 1.95, 2.08, 2.33];
+const PROBE_LEN = 2.6;
+function probeSignal(rate, ch) {
+  const n = Math.round(PROBE_LEN * rate), x = new Float32Array(n); let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+  for (const t of PROBE_T) {
+    // voiced burst (vocoders reproduce it) then a 1.5 kHz wavelet click (waveform codecs reproduce it exactly)
+    const s0 = Math.round(t * rate), m = Math.round(0.04 * rate);
+    for (let i = 0; i < m; i++) { const tt = i / rate; const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / m); x[s0 + i] += w * (0.55 * (Math.sin(2 * Math.PI * 140 * tt) > 0.92 ? 1 : 0) + 0.25 * rnd()); }
+    const c = (t + 0.07) * rate; const sig = 0.0005 * rate;
+    for (let i = Math.floor(c - 6 * sig); i <= Math.ceil(c + 6 * sig); i++) { const u = (i - c) / rate; x[i] += 0.7 * Math.exp(-0.5 * (u / 0.0005) ** 2) * Math.cos(2 * Math.PI * 1500 * u); }
+  }
+  if (ch === 1) return x;
+  const o = new Float32Array(n * 2); for (let i = 0; i < n; i++) o[2 * i] = o[2 * i + 1] = x[i]; return o;
+}
+function measureDelay(dec, ch, rate) {
+  const m = downmix(dec, ch), n = m.length;
+  const hop = Math.max(1, Math.round(rate / 1000)), nE = Math.floor(n / hop), env = new Float32Array(nE);
+  for (let k = 0; k < nE; k++) { let s = 0; for (let i = k * hop; i < (k + 1) * hop; i++) s += m[i] * m[i]; env[k] = Math.sqrt(s / hop); }
+  const ref = new Float32Array(nE);
+  for (const t of PROBE_T) { const a = Math.round(t * rate / hop), b = a + Math.round(0.04 * rate / hop); for (let k = a; k < b && k < nE; k++) ref[k] = 1; const c = Math.round((t + 0.07) * rate / hop); for (let k = c - 1; k <= c + 1; k++) if (k >= 0 && k < nE) ref[k] += 0.6; }
+  let best = -1e9, bl = 0; const maxL = Math.round(0.25 * rate / hop);
+  for (let L = -maxL; L <= maxL; L++) { let s = 0; for (let k = Math.max(0, -L); k < nE && k + L < nE; k++) s += ref[k] * env[k + L]; if (s > best) { best = s; bl = L; } }
+  let lag = bl * hop, how = 'envelope';
+  const sig = 0.0005, W = Math.round(0.003 * rate);
+  const tpl = c0 => { let s = 0, e = 0, ee = 0; for (const t of PROBE_T) { const c = (t + 0.07) * rate; for (let i = Math.floor(c - 6 * sig * rate); i <= Math.ceil(c + 6 * sig * rate); i++) { const u = (i - c) / rate; const v = Math.exp(-0.5 * (u / sig) ** 2) * Math.cos(2 * Math.PI * 1500 * u); const j = i + c0; if (j >= 0 && j < n) { s += v * m[j]; e += v * v; ee += m[j] * m[j]; } } } return { s, norm: s / Math.sqrt(e * ee + 1e-20) }; };
+  let fb = null, fl = lag;
+  for (let L = lag - W; L <= lag + W; L++) { const r = tpl(L); if (!fb || Math.abs(r.s) > Math.abs(fb.s)) { fb = r; fl = L; } }
+  if (fb && Math.abs(fb.norm) > 0.35) { lag = fl; how = 'sample-exact' + (fb.s < 0 ? ', polarity inverted by codec' : ''); }
+  return { lag, how };
+}
+// Some codecs drop their first samples (decoded audio comes out early). For those, silence is added in
+// front of the input so nothing is lost, and the delay is measured again with that same pre-roll.
+function preroll(data, ch, n) { if (!n) return data; const o = new Float32Array(data.length + n * ch); o.set(data, n * ch); return o; }
+const delayCache = new Map();
+async function getDelay(e, v, S, prog) {
+  const key = e.id + '|' + JSON.stringify(v) + '|' + S.rate + '|' + S.ch;
+  if (delayCache.has(key)) return delayCache.get(key);
+  const plan = e.plan(S, v);
+  const measure = async pre => {
+    const data = preroll(probeSignal(S.rate, S.ch), S.ch, pre);
+    const P = { rate: S.rate, ch: S.ch, frames: data.length / S.ch, data };
+    const r = await e.encode(P, v, await prepInput(e, P, data, plan), null, prog);
+    const d = measureDelay(r.dec, r.ch, r.rate);
+    d.lag -= Math.round(pre * r.rate / S.rate); d.pre = pre; d.preLag = d.lag + Math.round(pre * r.rate / S.rate); d.rate = r.rate; return d;
+  };
+  let d = await measure(0);
+  if (d.lag < 0) { const pre = Math.ceil(-d.lag * S.rate / d.rate) + Math.round(0.005 * S.rate); d = await measure(pre); }
+  delayCache.set(key, d); return d;
+}
+
+// ---------------- automation ----------------
+// lanes: [{target, pts:[[t, v], ...]}]. num lanes ramp straight to the next dot; choice/switch lanes hold until the next dot.
+let AUTO = store.get('auto', { lanes: [], chunkMs: 100, join: 'xfade', xfMs: 10, mix: 100 });
+const saveAuto = () => store.set('auto', AUTO);
+const GLOBAL_TARGETS = {
+  'g.gain': { label: 'Input gain', kind: 'num', min: -24, max: 12, step: 0.1, unit: 'dB', def: 0 },
+  'g.mix': { label: 'Dry/wet mix', kind: 'num', min: 0, max: 100, step: 1, unit: '% wet', def: 100 },
+  'g.enc': { label: 'Encoder', kind: 'sel', opts: null, def: 'lame' },
+};
+function laneDesc(target) {
+  if (GLOBAL_TARGETS[target]) { const d = Object.assign({ target, global: true }, GLOBAL_TARGETS[target]); if (target === 'g.enc') d.opts = ENCODERS.map(e => [e.id, e.name]); return d; }
+  const i = target.indexOf('.'), eid = target.slice(0, i), key = target.slice(i + 1), e = byId(eid); if (!e) return null;
+  const c = e.controls.find(x => x.k === key); if (!c) return null;
+  const ramps = c.type === 'sel' && c.opts.every(o => o[0] !== '' && o[0] !== 'src' && isFinite(+o[0])); // numeric choices (bitrates, rates) ramp through their steps
+  return { target, encId: eid, key, label: e.name + ' · ' + c.label, kind: c.type === 'sel' ? 'sel' : c.type === 'tog' ? 'tog' : 'num', ramps, min: c.min, max: c.max, step: c.step, unit: c.unit, opts: c.opts, def: c.def };
+}
+function laneVal(L, d, t) {
+  const p = L.pts; if (!p.length) return null;
+  if (t <= p[0][0]) return p[0][1]; const last = p[p.length - 1]; if (t >= last[0]) return last[1];
+  let lo = 0, hi = p.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p[m][0] <= t) lo = m; else hi = m; }
+  if (d.kind === 'num') { const [t0, v0] = p[lo], [t1, v1] = p[hi]; return t1 > t0 ? v0 + (v1 - v0) * (t - t0) / (t1 - t0) : v1; }
+  if (d.ramps) { // step through every choice between the two dots
+    const ix = v => d.opts.findIndex(o => String(o[0]) === String(v)), [t0, v0] = p[lo], [t1, v1] = p[hi], i0 = ix(v0), i1 = ix(v1);
+    if (i0 < 0 || i1 < 0 || t1 <= t0) return p[lo][1];
+    return d.opts[Math.round(i0 + (i1 - i0) * (t - t0) / (t1 - t0))][0];
+  }
+  return p[lo][1];
+}
+function laneArray(L, d, n, rate) { const o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = laneVal(L, d, i / rate); return o; }
+function quant(d, v) { if (d.kind !== 'num') return v; const s = d.step || 1; return Math.round(v / s) * s; }
+function laneMode(d) {
+  if (d.global) return d.target === 'g.enc' ? 'chunk' : 'sample';
+  const e = byId(d.encId); return e.frameKey && e.frameKey(d.key, valsFor(d.encId)) ? 'frame' : 'chunk';
+}
+const MODE_TXT = { sample: 'per sample', frame: 'per frame', chunk: 'chunked' };
+function activeLanes() { return AUTO.lanes.filter(L => L.pts.length).map(L => ({ L, d: laneDesc(L.target) })).filter(x => x.d); }
+
+// ---------------- render ----------------
+// opt: { enc, vals } force an encoder and its settings; plain: no automation; noMix: skip the dry/wet stage
+async function renderAll(S, progress, opt = {}) {
+  const N = S.frames, lanes = opt.plain ? [] : activeLanes();
+  const baseEnc = opt.enc || ENC.id, valsOf = id => opt.vals && id === opt.enc ? Object.assign({}, opt.vals) : valsFor(id);
+  const encLane = lanes.find(x => x.d.target === 'g.enc');
+  const encAt = t => encLane ? laneVal(encLane.L, encLane.d, t) : baseEnc;
+  const used = new Set(); for (let a = 0; a < N; a += Math.max(1, Math.round(0.01 * S.rate))) used.add(encAt(a / S.rate));
+  const encLanes = lanes.filter(x => !x.d.global && used.has(x.d.encId));
+  // pre-encode gain, sample-accurate
+  let src = S.data; const gL = lanes.find(x => x.d.target === 'g.gain');
+  if (gL) { src = new Float32Array(S.data.length); for (let i = 0; i < N; i++) { const g = Math.pow(10, laneVal(gL.L, gL.d, i / S.rate) / 20); for (let c = 0; c < S.ch; c++) src[i * S.ch + c] = S.data[i * S.ch + c] * g; } }
+  // segments: consecutive chunks whose encoder + chunked settings are identical become one encode
+  const chunked = encLane || encLanes.some(x => laneMode(x.d) === 'chunk');
+  const step = chunked ? Math.max(1, Math.round(AUTO.chunkMs / 1000 * S.rate)) : N;
+  const segs = [];
+  for (let a = 0; a < N; a += step) {
+    const b = Math.min(N, a + step), tc = (a + b) / 2 / S.rate, eid = encAt(tc), v = Object.assign({}, valsOf(eid));
+    for (const x of encLanes) if (x.d.encId === eid && laneMode(x.d) === 'chunk') v[x.d.key] = quant(x.d, laneVal(x.L, x.d, tc));
+    const key = eid + JSON.stringify(v);
+    if (segs.length && segs[segs.length - 1].key === key) segs[segs.length - 1].b = b; else segs.push({ a, b, eid, v, key });
+  }
+  const X = AUTO.join === 'xfade' && segs.length > 1 ? Math.round(AUTO.xfMs / 1000 * S.rate) : 0;
+  const M = segs.length > 1 ? Math.round(Math.max(0.25, X / S.rate) * S.rate) : 0; // encoder warm-up margin around each chunk
+  const notes = new Set(), out = [];
+  for (let k = 0; k < segs.length; k++) {
+    const sg = segs[k], e = byId(sg.eid);
+    const what = `Encoding ${segs.length > 1 ? 'segment ' + (k + 1) + '/' + segs.length + ' · ' : ''}${e.name}`; progress(what + '…');
+    const a0 = Math.max(0, sg.a - M), b0 = Math.min(N, sg.b + M);
+    const Sx = { rate: S.rate, ch: S.ch, frames: b0 - a0, data: src.subarray(a0 * S.ch, b0 * S.ch) };
+    const fl = encLanes.filter(x => x.d.encId === sg.eid && laneMode(x.d) === 'frame');
+    let v = sg.v;
+    if (e.id === 'lame' && fl.length) {
+      v = Object.assign({}, v);
+      if (fl.some(x => x.d.key === 'lp')) v.lpm = 'set'; if (fl.some(x => x.d.key === 'hp')) v.hpm = 'set';
+      if (fl.some(x => x.d.key === 'br')) {
+        v.__notag = true; // a stream whose bitrate changes per frame can't carry LAME's CBR info tag
+        if (!v.resample) { // fix the output rate LAME would pick for the lane's highest bitrate, so every frame shares it
+          const L = fl.find(x => x.d.key === 'br'), mx = Math.max(...L.L.pts.map(p => +p[1])), LP = fl.find(x => x.d.key === 'lp');
+          const probeV = Object.assign({}, v, { br: String(mx) }); if (LP) probeV.lp = Math.max(...LP.L.pts.map(p => +p[1]));
+          const d0 = await getDelay(e, probeV, Sx); v.resample = String(d0.rate / 1000);
+        }
+        notes.add('LAME bitrate lane: output rate fixed at what LAME picks for the lane\'s highest bitrate' + (fl.some(x => x.d.key === 'lp') ? ' and lowpass' : '') + '; values are snapped to the MPEG bitrates valid at ' + fmtRate(Math.round(parseFloat(v.resample) * 1000)) + '; the LAME tag is left out because the bitrate changes per frame.');
+      }
+    }
+    let r, dl;
+    try {
+      dl = await getDelay(e, v, Sx, e.emulated ? t => progress(what + ' · measuring its delay · ' + t) : null);
+      const data = preroll(Sx.data, S.ch, dl.pre), S2 = { rate: S.rate, ch: S.ch, frames: data.length / S.ch, data };
+      const sched = fl.length ? { t0: (a0 - (dl.pre || 0)) / S.rate, lanes: fl } : null;
+      r = await e.encode(S2, v, await prepInput(e, S2, data, e.plan(S2, v)), sched, e.emulated ? t => progress(what + ' · ' + t) : null);
+    } catch (err) {
+      const diff = Object.keys(v).filter(k => !k.startsWith('__') && String(v[k]) !== String(valsOf(sg.eid)[k])).map(k => { const d = laneDesc(sg.eid + '.' + k); return d ? d.label.split(' · ')[1] + ' ' + fmtVal(d, v[k]) : ''; }).filter(Boolean);
+      throw new Error(`${e.name} refused ${segs.length > 1 ? 'the chunk at ' + (sg.a / S.rate).toFixed(2) + '–' + (sg.b / S.rate).toFixed(2) + ' s' : 'these settings'}${diff.length ? ' (' + diff.join(', ') + ')' : ''}: ${err.message}`);
+    }
+    const want = Math.round((b0 - a0) * r.rate / S.rate), o = new Float32Array(want * r.ch);
+    for (let i = 0; i < want; i++) { const j = i + dl.preLag; if (j < 0 || j * r.ch >= r.dec.length) continue; for (let c = 0; c < r.ch; c++) o[i * r.ch + c] = r.dec[j * r.ch + c]; }
+    out.push({ a: sg.a, b: sg.b, a0, b0, rate: r.rate, ch: r.ch, data: o, file: r.file, ext: r.ext, enc: e, dl, v });
+  }
+  // assemble at one rate: the codec's own rate when there's a single rate and no dry signal, else the source rate
+  const mixL = lanes.find(x => x.d.target === 'g.mix'), needDry = !opt.noMix && (mixL || AUTO.mix < 100);
+  const R = !needDry && out.every(x => x.rate === out[0].rate) ? out[0].rate : S.rate;
+  const OC = Math.max(...out.map(x => x.ch), needDry ? S.ch : 1), total = Math.round(N * R / S.rate), res = new Float32Array(total * OC);
+  const XR = Math.round(X * R / S.rate);
+  for (let k = 0; k < out.length; k++) {
+    const sg = out[k]; progress('Assembling…');
+    const d = sg.rate === R ? sg.data : await resample(sg.data, sg.rate, sg.ch, R, sg.ch);
+    const off = Math.round(sg.a0 * R / S.rate), A = Math.round(sg.a * R / S.rate), B = Math.round(sg.b * R / S.rate);
+    const lo = k ? A - (XR >> 1) : 0, hi = k < out.length - 1 ? B + (XR - (XR >> 1)) : total;
+    for (let i = Math.max(0, lo); i < Math.min(total, hi); i++) {
+      let w = 1; // equal-gain raised-cosine crossfade (the two sides are the same source, so they're correlated)
+      if (XR && k && i < A + (XR - (XR >> 1))) w = 0.5 - 0.5 * Math.cos(Math.PI * (i - lo) / XR);
+      if (XR && k < out.length - 1 && i >= B - (XR >> 1)) w *= 0.5 + 0.5 * Math.cos(Math.PI * (i - (B - (XR >> 1))) / XR);
+      const j = i - off; if (j < 0 || (j + 1) * sg.ch > d.length) continue;
+      for (let c = 0; c < OC; c++) res[i * OC + c] += w * d[j * sg.ch + Math.min(c, sg.ch - 1)];
+    }
+  }
+  if (needDry) {
+    const dry = R === S.rate ? S.data : await resample(S.data, S.rate, S.ch, R, S.ch);
+    for (let i = 0; i < total; i++) { const m = (mixL ? laneVal(mixL.L, mixL.d, i / R) : AUTO.mix) / 100; for (let c = 0; c < OC; c++) res[i * OC + c] = dry[i * S.ch + Math.min(c, S.ch - 1)] * (1 - m) + res[i * OC + c] * m; }
+  }
+  return { rate: R, ch: OC, data: res, frames: total, segs: out, lanes, chunked, notes: [...notes], X };
+}
+
+// ---------------- chain & generations ----------------
+// A pass is the Encoder card's encoder (with its automation); each chain stage then re-encodes the decoded audio.
+// One generation = the pass plus the whole chain; generations repeat it, feeding each one the last one's output.
+let CHAIN = Object.assign({ stages: [], gens: 1, keep: false, hop: '16' }, store.get('chain', {}));
+const saveChain = () => store.set('chain', CHAIN);
+const chainActive = () => CHAIN.stages.length > 0 || CHAIN.gens > 1;
+// decoded result -> the source's rate, channel count and length, so the next encode sees "the same sample"
+async function toSrcShape(r, S0, hop16 = false) {
+  let d = r.data; if (r.rate !== S0.rate) d = await resample(d, r.rate, r.ch, S0.rate, r.ch);
+  if (r.ch !== S0.ch) d = S0.ch === 1 ? downmix(d, 2) : upmix(d);
+  const o = new Float32Array(S0.frames * S0.ch); o.set(d.subarray(0, Math.min(d.length, o.length)));
+  if (hop16) for (let i = 0; i < o.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(o[i] * 32768 + Math.random() - Math.random()))) / 32768; // saved as 16-bit: dither, clip
+  return { rate: S0.rate, ch: S0.ch, frames: S0.frames, data: o, name: S0.name };
+}
+const i16 = d => { const o = new Int16Array(d.length); for (let i = 0; i < d.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(d[i] * 32767))); return o; };
+// base: {enc, vals} to force the first pass's encoder (batch presets); auto: use automation; chain: apply chain + generations
+async function runPipeline(S, progress, { base = null, auto = true, chain = true } = {}) {
+  const first = Object.assign({ plain: !auto }, base || {});
+  if (!chain || !chainActive()) { const r = await renderAll(S, progress, first); r.steps = [{ g: 1, stage: 0, r }]; return r; }
+  const G = CHAIN.gens, steps = []; let cur = S, last = null;
+  for (let g = 1; g <= G; g++) {
+    const gp = G > 1 ? `Generation ${g}/${G} · ` : '';
+    last = await renderAll(cur, t => progress(gp + (CHAIN.stages.length ? 'pass 1 · ' : '') + t), Object.assign({ noMix: true }, first));
+    steps.push({ g, stage: 0, r: last });
+    for (let i = 0; i < CHAIN.stages.length; i++) {
+      const st = CHAIN.stages[i]; if (!byId(st.enc)) continue;
+      const inp = await toSrcShape(last, S, CHAIN.hop === '16');
+      last = await renderAll(inp, t => progress(gp + `stage ${i + 2} · ` + t), { plain: true, noMix: true, enc: st.enc, vals: st.vals });
+      steps.push({ g, stage: i + 1, r: last });
+    }
+    if (g < G) cur = await toSrcShape(last, S, CHAIN.hop === '16');
+    // earlier steps keep only their codec files (plus 16-bit audio when "keep every step" is on), to save memory
+    for (const x of steps) {
+      if (x === steps[steps.length - 1] || !x.r.data) continue;
+      if (CHAIN.keep && !x.pcm) x.pcm = { rate: x.r.rate, ch: x.r.ch, data: i16(x.r.data) };
+      x.r.data = null; for (const sg of x.r.segs) sg.data = null;
+    }
+  }
+  // dry/wet against the untouched source, at the source rate
+  const lanes = auto ? activeLanes() : [], mixL = lanes.find(x => x.d.target === 'g.mix');
+  let out = last;
+  if (mixL || AUTO.mix < 100) {
+    const w = await toSrcShape(last, S), res = new Float32Array(w.data.length);
+    for (let i = 0; i < S.frames; i++) { const m = (mixL ? laneVal(mixL.L, mixL.d, i / S.rate) : AUTO.mix) / 100; for (let c = 0; c < S.ch; c++) res[i * S.ch + c] = S.data[i * S.ch + c] * (1 - m) + w.data[i * S.ch + c] * m; }
+    out = Object.assign({}, last, { rate: S.rate, ch: S.ch, data: res, frames: S.frames });
+  }
+  return Object.assign({}, out, { steps, chained: true, lanes: steps[0].r.lanes, notes: [...new Set(steps.flatMap(x => x.r.notes))] });
+}
+const stepName = x => (x.r.segs.length === 1 ? x.r.segs[0].enc.name : 'multi');
+const stepTag = (x, G) => (G > 1 ? 'gen ' + String(x.g).padStart(3, '0') + ' ' : '') + 'stage ' + (x.stage + 1);
+
+$('#renderBtn').onclick = async () => {
+  if (!SRC) return; stopPlay();
+  const S = SRC, t0 = performance.now();
+  try {
+    const R = await runPipeline(S, t => busy(t));
+    let peak = 0; for (let i = 0; i < R.data.length; i++) { const a = Math.abs(R.data[i]); if (a > peak) peak = a; }
+    const single = R.segs.length === 1;
+    RES = { rate: R.rate, ch: R.ch, data: R.data, frames: R.frames, encName: single ? R.segs[0].enc.name : 'multi', srcRateData: null,
+      file: single ? R.segs[0].file : null, ext: single ? R.segs[0].ext : 'zip', segs: R.segs, steps: R.steps, chained: !!R.chained };
+    const secs = S.frames / S.rate, bytes = R.segs.reduce((a, x) => a + x.file.length, 0);
+    let info = `${fmtRate(R.rate)} · ${fmtCh(R.ch)} · `;
+    if (single) { const g = R.segs[0], dl = g.dl; info += `file ${(g.file.length / 1024).toFixed(1)} KB (.${g.ext}) · ${(g.file.length * 8 / secs / 1000).toFixed(1)} kbps<br>delay compensated: ${dl.lag} samples (${(dl.lag / g.rate * 1000).toFixed(2)} ms, ${dl.how})` + (dl.pre ? ` · codec drops its first ${-dl.lag} samples, so ${(dl.pre / S.rate * 1000).toFixed(1)} ms of silence was added in front (codec file starts with it)` : ''); }
+    else info += `${R.segs.length} chunked encodes (${[...new Set(R.segs.map(x => x.enc.name))].join(', ')}) · ${R.X ? 'crossfaded joins' : 'hard-cut joins'} · ${(bytes / 1024).toFixed(1)} KB of codec files`;
+    const modes = R.lanes.map(x => x.d.label + ': ' + MODE_TXT[laneMode(x.d)]);
+    if (modes.length) info += '<br>automation — ' + modes.join(' · ');
+    for (const n of R.notes) info += `<br><span class="note">${n}</span>`;
+    if (R.chained) { const G = CHAIN.gens; info += `<br>chain: ${G > 1 ? G + ' generations of ' : ''}${R.steps.filter(x => x.g === 1).map(x => stepName(x)).join(' → ')} · ${R.steps.length} encodes · the file and figures above are the last one's`; }
+    if (peak > 1) info += `<br><span class="warn">decoded peak ${(20 * Math.log10(peak)).toFixed(2)} dBFS — over full scale; 24-bit/16-bit WAV export will clip, 32-bit float keeps it</span>`;
+    $('#resStat').textContent = ((performance.now() - t0) / 1000).toFixed(1) + ' s';
+    $('#resInfo').innerHTML = info;
+    drawWave($('#resWave'), R.data, R.ch, '#4fe3d8');
+    $('#exBtn').disabled = false; offered = null; $('#exBtn').textContent = 'Save';
+    $('#exKind').options[0].textContent = single ? "Codec's own file" : "Codec files (zip, one per chunk)";
+    $('#exKind').querySelector('[value=steps]').disabled = !R.chained;
+  } catch (err) { console.error(err); $('#resInfo').innerHTML = `<span class="err">${String(err.message || err)}</span>`; toast('Render failed'); }
+  busy(false);
+};
+
+// ---------------- automation ui ----------------
+function fmtVal(d, v) {
+  if (d.kind === 'sel') { const o = d.opts.find(x => String(x[0]) === String(v)); return o ? o[1] : String(v); }
+  if (d.kind === 'tog') return +v ? 'on' : 'off';
+  return (+v).toFixed(dec(d.step || 1)) + (d.unit ? ' ' + d.unit : '');
+}
+function toY(d, v) { if (d.kind === 'num') return (v - d.min) / (d.max - d.min); if (d.kind === 'tog') return +v ? 1 : 0; const i = d.opts.findIndex(x => String(x[0]) === String(v)); return d.opts.length > 1 ? Math.max(0, i) / (d.opts.length - 1) : 0.5; }
+function fromY(d, y) { y = Math.min(1, Math.max(0, y)); if (d.kind === 'num') return quant(d, d.min + y * (d.max - d.min)); if (d.kind === 'tog') return y >= 0.5 ? 1 : 0; return d.opts[Math.round(y * (d.opts.length - 1))][0]; }
+const laneDur = () => SRC ? SRC.frames / SRC.rate : 10;
+function currentValue(d) { if (d.global) return d.target === 'g.mix' ? AUTO.mix : d.target === 'g.enc' ? ENC.id : d.def; const v = valsFor(d.encId)[d.key]; return d.kind === 'tog' ? (v ? 1 : 0) : v; }
+function buildAddLane() {
+  const sel = $('#addLane'); sel.innerHTML = '<option value="">+ Add lane…</option>';
+  const og = document.createElement('optgroup'); og.label = 'Global';
+  for (const t in GLOBAL_TARGETS) { const o = document.createElement('option'); o.value = t; o.textContent = laneDesc(t).label; og.appendChild(o); }
+  sel.appendChild(og);
+  const encs = new Set([ENC.id]); const el = AUTO.lanes.find(L => L.target === 'g.enc'); if (el) el.pts.forEach(p => encs.add(p[1]));
+  for (const id of encs) { const e = byId(id); if (!e || !e.controls.length) continue; const g = document.createElement('optgroup'); g.label = e.name; for (const c of e.controls) { const o = document.createElement('option'); o.value = id + '.' + c.k; o.textContent = c.label; g.appendChild(o); } sel.appendChild(g); }
+}
+$('#addLane').onchange = e => {
+  const t = e.target.value; e.target.value = ''; if (!t) return;
+  if (AUTO.lanes.some(L => L.target === t)) { toast('That lane already exists'); return; }
+  const d = laneDesc(t), v = currentValue(d);
+  AUTO.lanes.push({ target: t, pts: [[0, v], [laneDur(), v]] }); saveAuto(); renderLanes(); refreshAutoMarks();
+};
+let srcEnv = null;
+function envFor(w) { if (!SRC) return null; if (srcEnv && srcEnv.w === w && srcEnv.src === SRC) return srcEnv; const n = SRC.frames, ch = SRC.ch, mx = new Float32Array(w); for (let x = 0; x < w; x++) { let m = 0; const a = Math.floor(x * n / w), b = Math.floor((x + 1) * n / w); for (let i = a; i < b; i++) for (let c = 0; c < ch; c++) { const v = Math.abs(SRC.data[i * ch + c]); if (v > m) m = v; } mx[x] = m; } return srcEnv = { w, src: SRC, mx }; }
+function drawLane(cv, L, d, hot) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth * dpr, h = cv.clientHeight * dpr; cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), dur = laneDur(), pad = 10 * dpr, ih = h - 2 * pad;
+  g.fillStyle = '#0b0c0d'; g.fillRect(0, 0, w, h);
+  const env = envFor(Math.round(w)); if (env) { g.fillStyle = '#1c2125'; for (let x = 0; x < w; x++) { const a = env.mx[x] * h / 2; g.fillRect(x, h / 2 - a, 1, Math.max(1, 2 * a)); } }
+  g.strokeStyle = '#2b2f33'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, pad); g.lineTo(w, pad); g.moveTo(0, h - pad); g.lineTo(w, h - pad); g.stroke();
+  const X = t => t / dur * w, Y = v => pad + (1 - toY(d, v)) * ih;
+  g.strokeStyle = '#b48cff'; g.lineWidth = 2 * dpr; g.beginPath();
+  for (let x = 0; x <= w; x += 2) { const v = laneVal(L, d, x / w * dur); const y = Y(v); if (x === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+  g.stroke();
+  L.pts.forEach((p, i) => { g.fillStyle = i === hot ? '#fff' : '#ffb23e'; g.beginPath(); g.arc(X(p[0]), Y(p[1]), (i === hot ? 7 : 5.5) * dpr, 0, 7); g.fill(); });
+}
+function renderLanes() {
+  buildAddLane();
+  const box = $('#lanes'); box.innerHTML = '';
+  $('#chunkOpts').style.display = activeLanes().some(x => laneMode(x.d) === 'chunk') ? '' : 'none';
+  AUTO.lanes.forEach((L, li) => {
+    const d = laneDesc(L.target); if (!d) return;
+    const wrap = document.createElement('div'); wrap.className = 'lane';
+    const head = document.createElement('div'); head.className = 'lhead';
+    const mode = laneMode(d), inactive = !d.global && d.encId !== ENC.id && !AUTO.lanes.some(x => x.target === 'g.enc' && x.pts.some(p => p[1] === d.encId));
+    head.innerHTML = `<span class="ln">${d.label}</span><span class="badge ${mode}">${inactive ? 'not used' : MODE_TXT[mode]}</span><span class="lv"></span>`;
+    const bx = document.createElement('div'); bx.className = 'lbtns';
+    const mk = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; bx.appendChild(b); };
+    mk('Import', () => importLaneFiles(li)); mk('Export', () => shareFiles([laneFile(L, d)]));
+    mk('Reset', () => { const v = currentValue(d); L.pts = [[0, v], [laneDur(), v]]; saveAuto(); renderLanes(); });
+    mk('✕', () => { AUTO.lanes.splice(li, 1); saveAuto(); renderLanes(); refreshAutoMarks(); });
+    const cv = document.createElement('canvas'); cv.className = 'lanecv';
+    wrap.appendChild(head); wrap.appendChild(cv); wrap.appendChild(bx); box.appendChild(wrap);
+    const lv = head.querySelector('.lv');
+    let drag = -1, lastTap = { t: 0, i: -1 };
+    const pos = ev => { const r = cv.getBoundingClientRect(); return { t: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * laneDur(), y: 1 - ((ev.clientY - r.top) - 10) / (r.height - 20), px: ev.clientX - r.left, py: ev.clientY - r.top, r }; };
+    const hit = q => { let bi = -1, bd = 22; L.pts.forEach((p, i) => { const x = p[0] / laneDur() * q.r.width, y = 10 + (1 - toY(d, p[1])) * (q.r.height - 20); const dd = Math.hypot(x - q.px, y - q.py); if (dd < bd) { bd = dd; bi = i; } }); return bi; };
+    cv.onpointerdown = ev => {
+      ev.preventDefault(); const q = pos(ev), i = hit(q), now = performance.now();
+      if (i >= 0) {
+        if (now - lastTap.t < 320 && lastTap.i === i && L.pts.length > 1) { L.pts.splice(i, 1); lastTap = { t: 0, i: -1 }; saveAuto(); drawLane(cv, L, d, -1); lv.textContent = ''; return; }
+        lastTap = { t: now, i, px: q.px }; drag = i;
+      } else {
+        let k = 0; while (k < L.pts.length && L.pts[k][0] < q.t) k++;
+        L.pts.splice(k, 0, [q.t, fromY(d, q.y)]); drag = k; lastTap = { t: 0, i: -1 };
+      }
+      cv.setPointerCapture(ev.pointerId); lv.textContent = fmtVal(d, L.pts[drag][1]) + ' @ ' + L.pts[drag][0].toFixed(3) + ' s'; drawLane(cv, L, d, drag);
+    };
+    cv.onpointermove = ev => {
+      if (drag < 0) return; const q = pos(ev);
+      const lo = drag > 0 ? L.pts[drag - 1][0] : 0, hi = drag < L.pts.length - 1 ? L.pts[drag + 1][0] : laneDur();
+      L.pts[drag] = [Math.min(hi, Math.max(lo, q.t)), fromY(d, q.y)];
+      lv.textContent = fmtVal(d, L.pts[drag][1]) + ' @ ' + L.pts[drag][0].toFixed(3) + ' s'; drawLane(cv, L, d, drag);
+      if (Math.abs(q.px - (lastTap.px || 0)) > 8) lastTap.t = 0;
+    };
+    cv.onpointerup = cv.onpointercancel = () => { if (drag < 0) return; drag = -1; saveAuto(); drawLane(cv, L, d, -1); if (L.target === 'g.enc') buildAddLane(); };
+    requestAnimationFrame(() => drawLane(cv, L, d, -1));
+  });
+  $('#autoEmpty').style.display = AUTO.lanes.length ? 'none' : '';
+}
+function refreshAutoMarks() { if (!ENC) return; for (const c of ENC.controls) { const on = AUTO.lanes.some(L => L.target === ENC.id + '.' + c.k); document.querySelectorAll(`#ctls .row[data-k="${c.k}"] label`).forEach(l => l.classList.toggle('auto', on)); } }
+
+// breakpoint files: plain text, "time value" per line, one file per lane, named after the lane target
+function laneText(L, d) {
+  const lines = ['# Codec Lab breakpoints: ' + d.label, '# time (s)   value' + (d.kind === 'num' && d.unit ? ' (' + d.unit + ')' : '') + (d.kind === 'num' ? '   ramps to the next point' : d.ramps ? '   steps through the choices to the next point' : '   holds until the next point')];
+  for (const [t, v] of L.pts) lines.push(t.toFixed(6) + ' ' + (d.kind === 'num' ? +(+v).toFixed(6) : d.kind === 'tog' ? (+v ? 1 : 0) : v));
+  return lines.join('\n') + '\n';
+}
+const laneFile = (L, d) => new File([laneText(L, d)], L.target + '.txt', { type: 'text/plain' });
+function parseLaneText(txt, d) {
+  const pts = [];
+  for (const line of txt.split(/\r?\n/)) {
+    const s = line.trim(); if (!s || s[0] === '#' || s[0] === ';') continue;
+    const [ts, ...rest] = s.split(/[\s,]+/); const t = parseFloat(ts), vs = rest.join(' '); if (!isFinite(t) || !vs) continue;
+    let v;
+    if (d.kind === 'num') { v = parseFloat(vs); if (!isFinite(v)) continue; v = Math.min(d.max, Math.max(d.min, v)); }
+    else if (d.kind === 'tog') v = parseFloat(vs) >= 0.5 || /^on|true$/i.test(vs) ? 1 : 0;
+    else { const o = d.opts.find(x => String(x[0]) === vs || x[1] === vs); if (!o) continue; v = o[0]; }
+    pts.push([Math.max(0, t), v]);
+  }
+  pts.sort((a, b) => a[0] - b[0]); return pts;
+}
+let importTarget = -1;
+function importLaneFiles(li) { importTarget = li; $('#bpIn').click(); }
+$('#importAll').onclick = () => importLaneFiles(-1);
+$('#bpIn').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ''; let n = 0, bad = [];
+  for (const f of files) {
+    const txt = await f.text();
+    let L = importTarget >= 0 && files.length === 1 ? AUTO.lanes[importTarget] : null;
+    if (!L) { const t = f.name.replace(/\.(txt|brk|bp)$/i, ''); if (!laneDesc(t)) { bad.push(f.name); continue; } L = AUTO.lanes.find(x => x.target === t); if (!L) { L = { target: t, pts: [] }; AUTO.lanes.push(L); } }
+    const pts = parseLaneText(txt, laneDesc(L.target)); if (!pts.length) { bad.push(f.name); continue; } L.pts = pts; n++;
+  }
+  saveAuto(); renderLanes(); refreshAutoMarks();
+  toast(n ? `Imported ${n} lane${n > 1 ? 's' : ''}` + (bad.length ? ` · skipped ${bad.join(', ')} (name must match a lane, e.g. lame.br.txt)` : '') : 'Nothing imported — file names must match a lane (e.g. lame.br.txt)');
+};
+$('#exportAll').onclick = () => {
+  if (!AUTO.lanes.length) { toast('No lanes yet'); return; }
+  if (AUTO.lanes.length === 1) { shareFiles([laneFile(AUTO.lanes[0], laneDesc(AUTO.lanes[0].target))]); return; }
+  const te = new TextEncoder(); const blob = zipFilesBytes(AUTO.lanes.map(L => ({ name: L.target + '.txt', data: te.encode(laneText(L, laneDesc(L.target))) })));
+  shareFiles([new File([blob], 'codeclab automation.zip', { type: 'application/zip' })]);
+};
+// chunk options + static mix
+const bindNum = (id, key, fmt) => { const el = $(id), out = $(id + 'V'); el.value = AUTO[key]; const show = () => out.textContent = fmt(AUTO[key]); show(); el.oninput = () => { AUTO[key] = +el.value; show(); saveAuto(); }; };
+bindNum('#mixIn', 'mix', v => v + '% wet'); bindNum('#chunkIn', 'chunkMs', v => v + ' ms'); bindNum('#xfIn', 'xfMs', v => v + ' ms');
+$('#joinIn').value = AUTO.join; $('#joinIn').onchange = e => { AUTO.join = e.target.value; saveAuto(); $('#xfRow').style.display = AUTO.join === 'xfade' ? '' : 'none'; };
+$('#xfRow').style.display = AUTO.join === 'xfade' ? '' : 'none';
+
+// tiny zip writer (stored, no compression) for multi-file exports
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zipFilesBytes(entries) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const { name, data } of entries) {
+    const nb = enc.encode(name), crc = crc32(data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true);
+    parts.push(new Uint8Array(h.buffer), nb, data);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), nb); off += 30 + nb.length + data.length;
+  }
+  const csz = cen.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, entries.length, true); e.setUint16(10, entries.length, true); e.setUint32(12, csz, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+// ---------------- preview ----------------
+let player = null, side = 'A', loop = store.get('loop', false);
+$('#loopBtn').classList.toggle('on', loop);
+$('#loopBtn').onclick = () => { loop = !loop; store.set('loop', loop); $('#loopBtn').classList.toggle('on', loop); if (player) player.srcs.forEach(s => s.loop = loop); };
+function setSide(s) { side = s; $('#abA').classList.toggle('on', s === 'A'); $('#abB').classList.toggle('on', s === 'B'); if (player) { player.gA.gain.value = s === 'A' ? 1 : 0; player.gB.gain.value = s === 'B' ? 1 : 0; } }
+$('#abA').onclick = () => setSide('A'); $('#abB').onclick = () => { if (!RES) { toast('Render first'); return; } setSide('B'); };
+function toBuffer(ctx, data, ch, rate) { const n = data.length / ch, b = ctx.createBuffer(2, n, rate); for (let c = 0; c < 2; c++) { const o = b.getChannelData(c), cc = Math.min(c, ch - 1); for (let i = 0; i < n; i++) o[i] = data[i * ch + cc]; } return b; }
+async function encodedAtSourceRate() {
+  if (RES.srcRateData) return RES.srcRateData;
+  let d = RES.data; if (RES.rate !== SRC.rate) d = await resample(d, RES.rate, RES.ch, SRC.rate, RES.ch);
+  RES.srcRateData = { data: d, ch: RES.ch }; return RES.srcRateData;
+}
+async function startPlay() {
+  const ctx = audio(); await ctx.resume();
+  const srcs = [], gA = ctx.createGain(), gB = ctx.createGain(); gA.connect(ctx.destination); gB.connect(ctx.destination);
+  const a = ctx.createBufferSource(); a.buffer = toBuffer(ctx, SRC.data, SRC.ch, SRC.rate); a.connect(gA); srcs.push(a);
+  if (RES) { busy('Preparing preview…'); const e = await encodedAtSourceRate(); busy(false); const b = ctx.createBufferSource(); b.buffer = toBuffer(ctx, e.data, e.ch, SRC.rate); b.connect(gB); srcs.push(b); }
+  player = { srcs, gA, gB }; setSide(RES ? side : 'A');
+  const t = ctx.currentTime + 0.05; srcs.forEach(s => { s.loop = loop; s.start(t); });
+  srcs[0].onended = () => { if (player && player.srcs === srcs) { player = null; $('#playBtn').classList.remove('on'); $('#playBtn').textContent = 'Play'; } };
+  $('#playBtn').classList.add('on'); $('#playBtn').textContent = 'Stop';
+}
+function stopPlay() { if (!player) return; const p = player; player = null; p.srcs.forEach(s => { try { s.stop(); } catch (e) {} }); $('#playBtn').classList.remove('on'); $('#playBtn').textContent = 'Play'; }
+$('#playBtn').onclick = () => { if (player) stopPlay(); else startPlay().catch(e => { busy(false); toast('Playback failed'); }); };
+
+// ---------------- export ----------------
+function makeWav(data, ch, rate, bits, float) {
+  const n = data.length, bps = bits / 8, buf = new ArrayBuffer(44 + n * bps), d = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < 4; i++) d.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); d.setUint32(4, 36 + n * bps, true); w(8, 'WAVE'); w(12, 'fmt '); d.setUint32(16, 16, true);
+  d.setUint16(20, float ? 3 : 1, true); d.setUint16(22, ch, true); d.setUint32(24, rate, true); d.setUint32(28, rate * ch * bps, true); d.setUint16(32, ch * bps, true); d.setUint16(34, bits, true);
+  w(36, 'data'); d.setUint32(40, n * bps, true);
+  let o = 44;
+  if (float) for (let i = 0; i < n; i++, o += 4) d.setFloat32(o, data[i], true);
+  else if (bits === 16) for (let i = 0; i < n; i++, o += 2) { const v = Math.round(data[i] * 32767 + (Math.random() - Math.random())); d.setInt16(o, Math.max(-32768, Math.min(32767, v)), true); }
+  else if (bits === 24) for (let i = 0; i < n; i++, o += 3) { const v = Math.max(-8388608, Math.min(8388607, Math.round(data[i] * 8388607))); d.setUint8(o, v & 255); d.setUint8(o + 1, (v >> 8) & 255); d.setUint8(o + 2, (v >> 16) & 255); }
+  else for (let i = 0; i < n; i++, o += 4) d.setInt32(o, Math.max(-2147483648, Math.min(2147483647, Math.round(data[i] * 2147483647))), true);
+  return new Uint8Array(buf);
+}
+const exKind = $('#exKind'); exKind.value = store.get('exKind', 'wav'); $('#exRate').value = store.get('exRate', 'codec'); $('#exDepth').value = store.get('exDepth', '24');
+const exVis = () => { $('#exWavOpts').style.display = exKind.value !== 'codec' ? '' : 'none'; offered = null; $('#exBtn').textContent = 'Save'; };
+exKind.onchange = () => { store.set('exKind', exKind.value); exVis(); };
+$('#exRate').onchange = e => { store.set('exRate', e.target.value); offered = null; $('#exBtn').textContent = 'Save'; };
+$('#exDepth').onchange = e => { store.set('exDepth', e.target.value); offered = null; $('#exBtn').textContent = 'Save'; };
+exVis();
+function safe(s) { return s.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'codeclab'; }
+async function shareFiles(files) {
+  if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
+}
+// iPhone only opens the share sheet straight from a tap, so the first tap prepares the file and the second shares it
+$('#exBtn').onclick = async () => {
+  if (!RES) return;
+  if (offered) { await shareFiles(offered); return; }
+  try {
+    busy('Preparing file…');
+    const base = safe(SRC.name + ' ' + RES.encName.replace(/[()]/g, ''));
+    let file;
+    if (exKind.value === 'steps' && RES.chained) file = new File([zipFilesBytes(await stepsZip(RES))], safe(SRC.name) + ' chain steps.zip', { type: 'application/zip' });
+    else if (exKind.value === 'codec' && RES.file) file = new File([RES.file], base + '.' + RES.ext, { type: 'application/octet-stream' });
+    else if (exKind.value === 'codec') {
+      const ents = RES.segs.map((g, i) => ({ name: String(i + 1).padStart(3, '0') + ' ' + (g.a0 / SRC.rate).toFixed(3) + '-' + (g.b0 / SRC.rate).toFixed(3) + 's ' + safe(g.enc.name.replace(/[()]/g, '')) + '.' + g.ext, data: g.file }));
+      file = new File([zipFilesBytes(ents)], safe(SRC.name) + ' chunks.zip', { type: 'application/zip' });
+    }
+    else {
+      let d = RES.data, rate = RES.rate;
+      if ($('#exRate').value === 'orig' && rate !== SRC.rate) { d = (await encodedAtSourceRate()).data; rate = SRC.rate; }
+      const depth = +$('#exDepth').value;
+      file = new File([makeWav(d, RES.ch, rate, depth, depth === 32)], base + ' ' + (rate / 1000) + 'k.wav', { type: 'audio/wav' });
+    }
+    offered = [file]; busy(false);
+    $('#exBtn').textContent = 'Share / save ' + file.name.split('.').pop().toUpperCase() + ' (' + (file.size / 1048576).toFixed(2) + ' MB)';
+  } catch (e) { busy(false); toast('Export failed'); }
+};
+
+// ---------------- presets (chain stages and batch items share the format {enc, vals}) ----------------
+const snapshot = () => ({ enc: ENC.id, vals: Object.assign({}, VALS) });
+function presetSummary(p) {
+  const e = byId(p.enc); if (!e) return 'encoder not available';
+  const v = p.vals, parts = [];
+  for (const c of e.controls) {
+    if (c.adv || (c.show && !c.show(v)) || v[c.k] === undefined) continue;
+    const x = v[c.k], lab = c.label.replace(/\s*\(.*?\)/g, '');
+    if (c.type === 'sel') { if (c.k === 'rate' && x === 'src') continue; const o = c.opts.find(o => String(o[0]) === String(x)); parts.push(o ? o[1] : x); }
+    else if (c.type === 'tog') { if (x) parts.push(lab); }
+    else parts.push(lab + ' ' + x + (c.unit ? ' ' + c.unit : ''));
+    if (parts.length >= 4) break;
+  }
+  return parts.join(' · ') || 'defaults';
+}
+function loadPreset(p) {
+  if (!byId(p.enc)) return; store.set('v.' + p.enc, Object.assign({}, p.vals));
+  $('#encSel').value = p.enc; selectEnc(p.enc); toast('Loaded into the Encoder card');
+}
+function itemRow(title, p, btns) {
+  const row = document.createElement('div'); row.className = 'item';
+  const e = byId(p.enc), t = document.createElement('div'); t.className = 't';
+  t.innerHTML = `<b>${title}${e ? e.name : p.enc}</b><br><i></i>`; t.querySelector('i').textContent = presetSummary(p); row.appendChild(t);
+  for (const [label, fn] of btns) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; row.appendChild(b); }
+  return row;
+}
+
+// ---------------- chain ui ----------------
+function renderChain() {
+  const box = $('#chainList'); box.innerHTML = '';
+  CHAIN.stages.forEach((st, i) => box.appendChild(itemRow(`Stage ${i + 2} · `, st, [
+    ['Load', () => loadPreset(st)],
+    ['Set', () => { CHAIN.stages[i] = snapshot(); saveChain(); renderChain(); toast('Stage ' + (i + 2) + ' now uses the Encoder card\'s settings'); }],
+    ['↑', () => { if (!i) return; [CHAIN.stages[i - 1], CHAIN.stages[i]] = [CHAIN.stages[i], CHAIN.stages[i - 1]]; saveChain(); renderChain(); }],
+    ['✕', () => { CHAIN.stages.splice(i, 1); saveChain(); renderChain(); }]])));
+  $('#gensIn').value = CHAIN.gens; $('#gensInV').textContent = CHAIN.gens; $('#keepIn').checked = !!CHAIN.keep; $('#hopIn').value = CHAIN.hop;
+  const n = (1 + CHAIN.stages.length) * CHAIN.gens;
+  $('#chainStat').textContent = chainActive() ? n + ' encodes per render' : 'off';
+}
+$('#chainAdd').onclick = () => { CHAIN.stages.push(snapshot()); saveChain(); renderChain(); };
+$('#gensIn').oninput = e => { CHAIN.gens = +e.target.value; saveChain(); renderChain(); };
+$('#keepIn').onchange = e => { CHAIN.keep = e.target.checked; saveChain(); };
+$('#hopIn').onchange = e => { CHAIN.hop = e.target.value; saveChain(); };
+renderChain();
+
+// ---------------- export: every chain step ----------------
+async function stepsZip(R) {
+  const G = Math.max(...R.steps.map(x => x.g)), ents = [], depth = +$('#exDepth').value;
+  for (const x of R.steps) {
+    const tag = stepTag(x, G), nm = safe(stepName(x).replace(/[()]/g, ''));
+    x.r.segs.forEach((g, j) => ents.push({ name: tag + ' ' + nm + (x.r.segs.length > 1 ? ' chunk ' + String(j + 1).padStart(3, '0') : '') + '.' + g.ext, data: g.file }));
+    let pcm = null;
+    if (x.r.data) pcm = { rate: x.r.rate, ch: x.r.ch, data: x.r.data };
+    else if (x.pcm) { const f = new Float32Array(x.pcm.data.length); for (let i = 0; i < f.length; i++) f[i] = x.pcm.data[i] / 32767; pcm = { rate: x.pcm.rate, ch: x.pcm.ch, data: f }; }
+    if (pcm) ents.push({ name: tag + ' ' + nm + '.wav', data: makeWav(pcm.data, pcm.ch, pcm.rate, x.r.data ? depth : 16, x.r.data && depth === 32) });
+  }
+  return ents;
+}
+
+// ---------------- batch ----------------
+let BATCH = store.get('batch', { presets: [], auto: false, chain: false, what: 'wav' });
+const saveBatch = () => { store.set('batch', BATCH); batchOffered = null; $('#batchGo').textContent = 'Render batch'; };
+let batchSrcs = [], batchOffered = null;
+function renderBatch() {
+  const box = $('#batchList'); box.innerHTML = '';
+  BATCH.presets.forEach((p, i) => box.appendChild(itemRow(String(i + 1).padStart(2, '0') + ' · ', p, [
+    ['Load', () => loadPreset(p)],
+    ['✕', () => { BATCH.presets.splice(i, 1); saveBatch(); renderBatch(); }]])));
+  const sb = $('#batchSrcList'); sb.innerHTML = '';
+  const cur = document.createElement('div'); cur.className = 'item'; cur.innerHTML = '<div class="t"><b></b><br><i>the loaded sample</i></div>'; cur.querySelector('b').textContent = SRC ? SRC.name : 'no sample loaded'; sb.appendChild(cur);
+  batchSrcs.forEach((S, i) => { const r = document.createElement('div'); r.className = 'item'; r.innerHTML = '<div class="t"><b></b><br><i></i></div><button>✕</button>'; r.querySelector('b').textContent = S.name; r.querySelector('i').textContent = `${fmtRate(S.rate)} · ${fmtCh(S.ch)} · ${fmtTime(S.frames / S.rate)}`; r.querySelector('button').onclick = () => { batchSrcs.splice(i, 1); batchOffered = null; $('#batchGo').textContent = 'Render batch'; renderBatch(); }; sb.appendChild(r); });
+  $('#bAuto').checked = BATCH.auto; $('#bChain').checked = BATCH.chain; $('#bWhat').value = BATCH.what;
+  const n = BATCH.presets.length * ((SRC ? 1 : 0) + batchSrcs.length);
+  $('#batchStat').textContent = n ? n + ' renders' : '';
+  $('#batchGo').disabled = !n;
+}
+$('#batchAdd').onclick = () => { BATCH.presets.push(snapshot()); saveBatch(); renderBatch(); };
+$('#bAuto').onchange = e => { BATCH.auto = e.target.checked; saveBatch(); };
+$('#bChain').onchange = e => { BATCH.chain = e.target.checked; saveBatch(); };
+$('#bWhat').onchange = e => { BATCH.what = e.target.value; saveBatch(); };
+$('#batchSrcAdd').onclick = () => $('#batchFiles').click();
+async function readAudio(f) {
+  const buf = await f.arrayBuffer();
+  let s = parseWav(buf) || parseAiff(buf); if (!s) s = await decodeOther(buf.slice(0));
+  if (s.ch > 2) { const fr = s.data.length / s.ch, o = new Float32Array(fr * 2); for (let i = 0; i < fr; i++) { o[i * 2] = s.data[i * s.ch]; o[i * 2 + 1] = s.data[i * s.ch + 1]; } s.data = o; s.ch = 2; }
+  s.name = f.name.replace(/\.[^.]+$/, ''); s.frames = s.data.length / s.ch; return s;
+}
+$('#batchFiles').onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  busy('Loading samples…'); const bad = [];
+  for (const f of fs) { try { batchSrcs.push(await readAudio(f)); } catch (err) { bad.push(f.name); } }
+  busy(false); if (bad.length) toast('Could not read ' + bad.join(', '));
+  batchOffered = null; $('#batchGo').textContent = 'Render batch'; renderBatch();
+};
+$('#batchGo').onclick = async () => {
+  if (batchOffered) { await shareFiles(batchOffered); return; }
+  const samples = (SRC ? [SRC] : []).concat(batchSrcs), presets = BATCH.presets.filter(p => byId(p.enc));
+  if (!samples.length || !presets.length) return;
+  stopPlay();
+  const ents = [], errs = [], total = samples.length * presets.length, t0 = performance.now(), depth = +$('#exDepth').value, origRate = $('#exRate').value === 'orig';
+  const folders = samples.length > 1, used = new Set(); let n = 0;
+  for (const S of samples) {
+    let dir = folders ? safe(S.name) : ''; if (folders) { let d = dir, k = 2; while (used.has(d)) d = dir + ' ' + k++; used.add(d); dir = d + '/'; }
+    for (let i = 0; i < presets.length; i++) {
+      const p = presets[i], e = byId(p.enc); n++;
+      const base = dir + String(i + 1).padStart(2, '0') + ' ' + safe((e.name + ', ' + presetSummary(p).replace(/ · /g, ', ')).replace(/[()]/g, '')).replace(/\s+/g, ' ').slice(0, 90);
+      try {
+        const r = await runPipeline(S, t => busy(`Batch ${n}/${total} · ${S.name} · ${t}`), { base: p, auto: BATCH.auto, chain: BATCH.chain });
+        if (BATCH.what !== 'codec') {
+          let d = r.data, rate = r.rate; if (origRate && rate !== S.rate) { d = await resample(d, rate, r.ch, S.rate, r.ch); rate = S.rate; }
+          ents.push({ name: base + '.wav', data: makeWav(d, r.ch, rate, depth, depth === 32) });
+        }
+        if (BATCH.what !== 'wav') r.segs.forEach((g, j) => ents.push({ name: base + (r.segs.length > 1 ? ' chunk ' + String(j + 1).padStart(3, '0') : '') + '.' + g.ext, data: g.file }));
+      } catch (err) { errs.push(`${S.name} · ${e.name} (${presetSummary(p)}): ${err.message || err}`); }
+    }
+  }
+  if (errs.length) ents.push({ name: 'errors.txt', data: new TextEncoder().encode(errs.join('\r\n') + '\r\n') });
+  busy('Zipping…');
+  const name = safe((samples.length === 1 ? samples[0].name + ' ' : '') + 'batch') + '.zip';
+  const file = new File([zipFilesBytes(ents)], name, { type: 'application/zip' });
+  busy(false);
+  batchOffered = [file];
+  $('#batchGo').textContent = 'Share / save ZIP (' + (file.size / 1048576).toFixed(2) + ' MB)';
+  $('#batchInfo').innerHTML = `${total - errs.length}/${total} renders in ${((performance.now() - t0) / 1000).toFixed(1)} s` + (errs.length ? `<br><span class="err">${errs.length} failed (listed in errors.txt):<br>${errs.map(x => x.replace(/</g, '&lt;')).join('<br>')}</span>` : '');
+};
+renderBatch();
+
+// ---------------- boot ----------------
+buildEncSel();
+(async () => {
+  if ('serviceWorker' in navigator && self.isSecureContext) {
+    try { await navigator.serviceWorker.register('sw.js'); } catch (e) {}
+  }
+})();
+</script>
+</body>
+</html>
